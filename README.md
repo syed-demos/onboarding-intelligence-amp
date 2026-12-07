@@ -77,7 +77,7 @@ The repository is an Applied ML Prototype (AMP). `.project-metadata.yaml` tells 
 | 2 Generate demo data | 1,000 synthetic applications with documents and selfies, then `check_ai.py` |
 | 3 Check Impala warehouse | connects, then create, insert, update, delete and drop on a scratch Iceberg table |
 | 4 Load Iceberg tables | creates `IMPALA_DATABASE` and four Iceberg tables, loads 10,325 rows in multi-row inserts, checks every count, runs every dashboard query on Impala |
-| Application | starts `app/run.py` on `CDSW_APP_PORT`, behind Cloudera sign-in |
+| Application | `scripts/amp/start_app.py` starts the app on `CDSW_APP_PORT`, behind Cloudera sign-in |
 
 A **Reset demo data** job is created but not run: run it between demos to clear live submissions and reload the tables. To run without a warehouse, set `DATABASE_PROVIDER=sqlite` at launch; steps 3 and 4 are then skipped.
 
@@ -108,7 +108,7 @@ BANK_DEMO_PASSWORD=          # required; choose your own
 SESSION_SECRET=              # optional; otherwise one is kept in data/out/.session-secret
 ```
 
-The same steps by hand, in a session: `python scripts/amp/setup.py install`, then `data`, `check-warehouse`, `load-warehouse`. `python scripts/check_impala.py --queries` prints every dashboard, customer and assistant figure; run it on the laptop with `DATABASE_PROVIDER=sqlite` and on Cloudera, and the figures must be identical.
+Each job runs a two-line entry script in `scripts/amp/` (`install.py`, `generate_data.py`, `check_warehouse.py`, `load_warehouse.py`, `reset.py`). Cloudera AI runs these in a Jupyter kernel, so they only import and call a step; the work runs as ordinary Python subprocesses. The same steps by hand, in a session: `python scripts/amp/setup.py install`, then `data`, `check-warehouse`, `load-warehouse`. `python scripts/check_impala.py --queries` prints every dashboard, customer and assistant figure; run it on the laptop with `DATABASE_PROVIDER=sqlite` and on Cloudera, and the figures must be identical.
 
 Impala has no unique constraints, so duplicates are stopped in `app/process.py` before anything is written. Documents and selfies stay in the project filesystem. The application keeps one warehouse connection per worker thread and checks it after a minute idle.
 
@@ -200,7 +200,7 @@ All pass: approved, with a customer row and a synthetic account number. A review
 app/            the application: portals, metrics, OCR, face matching, rules, SQLite or Impala
 data/           generator, fonts, synthetic faces; generated scenarios and specimen documents
 sql/            sqlite.sql and impala.sql, the same four tables
-scripts/        check_ai.py, fetch_models.py, check_impala.py, load_impala.py; amp/setup.py runs the AMP steps
+scripts/        check_ai.py, fetch_models.py, check_impala.py, load_impala.py; amp/ holds the AMP steps and their job entry scripts
 tests/          rules, check digits, the four scenarios, the bank decisions, the overview figures, the assistant and the AMP
 .project-metadata.yaml   the AMP: launch form, setup jobs and the Application
 catalog.yaml    an AMP catalog entry, for an admin to add the demo as a tile

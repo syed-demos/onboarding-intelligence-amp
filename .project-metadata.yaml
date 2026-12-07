@@ -74,8 +74,7 @@ tasks:
   - type: create_job
     name: 1 Install dependencies
     entity_label: install
-    script: scripts/amp/setup.py
-    arguments: install
+    script: scripts/amp/install.py
     kernel: python3
     cpu: 2
     memory: 4
@@ -89,8 +88,7 @@ tasks:
   - type: create_job
     name: 2 Generate demo data
     entity_label: data
-    script: scripts/amp/setup.py
-    arguments: data
+    script: scripts/amp/generate_data.py
     kernel: python3
     cpu: 4
     memory: 8
@@ -104,8 +102,7 @@ tasks:
   - type: create_job
     name: 3 Check Impala warehouse
     entity_label: check_warehouse
-    script: scripts/amp/setup.py
-    arguments: check-warehouse
+    script: scripts/amp/check_warehouse.py
     kernel: python3
     cpu: 1
     memory: 2
@@ -123,8 +120,7 @@ tasks:
   - type: create_job
     name: 4 Load Iceberg tables
     entity_label: load_warehouse
-    script: scripts/amp/setup.py
-    arguments: load-warehouse
+    script: scripts/amp/load_warehouse.py
     kernel: python3
     cpu: 2
     memory: 4
@@ -142,8 +138,7 @@ tasks:
   - type: create_job
     name: Reset demo data
     entity_label: reset
-    script: scripts/amp/setup.py
-    arguments: reset
+    script: scripts/amp/reset.py
     kernel: python3
     cpu: 4
     memory: 8
@@ -153,7 +148,7 @@ tasks:
   - type: start_application
     name: Onboarding Intelligence
     subdomain: onboarding-intelligence
-    script: app/run.py
+    script: scripts/amp/start_app.py
     kernel: python3
     cpu: 2
     memory: 4

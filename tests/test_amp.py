@@ -25,7 +25,7 @@ def test_metadata_is_complete_and_every_task_can_run():
     for task in META["tasks"]:
         if task["type"] == "create_job":
             assert (ROOT / task["script"]).is_file(), task
-            assert task["arguments"] in [*amp_setup.STEPS, "reset"], task
+            assert "arguments" not in task, "a job's kernel does not pass arguments the way a shell does"
             assert re.fullmatch(r"[a-z0-9_-]+", task["entity_label"]), task
             created.add(task["entity_label"])
         elif task["type"] == "run_job":
@@ -41,6 +41,28 @@ def test_metadata_is_complete_and_every_task_can_run():
     code = "".join(p.read_text() for p in (ROOT / "app").glob("*.py"))
     for name in variables:
         assert f'"{name}"' in code, f"{name} is offered at launch but never read"
+
+
+def test_entry_scripts_run_like_a_cloudera_ai_job_kernel(monkeypatch):
+    """Cloudera AI runs a job's script in a Jupyter kernel: no __file__, no arguments, and sys.exit is an error."""
+    ran = []
+    monkeypatch.setattr(amp_setup, "step", ran.append)
+    monkeypatch.setattr(amp_setup, "start_application", lambda: ran.append("application"))
+    monkeypatch.chdir(ROOT)
+    scripts = {t["script"]: t for t in META["tasks"] if t.get("script")}
+    for script in scripts:
+        source = (ROOT / script).read_text()
+        assert not re.search(r"__file__|sys\.argv|sys\.exit|__name__", source), script
+        exec(compile(source, script, "exec"), {"__name__": "__main__"})
+    assert ran == ["install", "data", "check-warehouse", "load-warehouse", "reset", "application"]
+
+
+def test_a_failed_step_fails_the_job(monkeypatch):
+    monkeypatch.setattr(amp_setup, "run", lambda name: 3)
+    with pytest.raises(RuntimeError, match="'data' failed with exit code 3"):
+        amp_setup.step("data")
+    monkeypatch.setattr(amp_setup, "run", lambda name: 0)
+    amp_setup.step("data")
 
 
 def test_catalog_entry_points_at_this_repository():

@@ -1,4 +1,4 @@
-"""Start the demo. On Cloudera AI Workbench this listens on CDSW_APP_PORT."""
+"""Start the demo: python -m app.run. On Cloudera AI, scripts/amp/start_app.py runs this and it listens on CDSW_APP_PORT."""
 
 import os
 import sys

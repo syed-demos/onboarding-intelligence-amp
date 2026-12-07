@@ -1,4 +1,10 @@
-"""The AMP setup steps. Each Cloudera AI job runs one: python scripts/amp/setup.py <step>
+"""The AMP setup steps. Locally: python scripts/amp/setup.py <step>
+
+Cloudera AI runs a job's script cell by cell in a Jupyter kernel, where
+__file__, sys.argv and sys.exit do not behave as in a plain script. So each
+job runs a two-line entry script in this folder (install.py, data.py, ...)
+that calls step(), and every command runs as an ordinary subprocess.
+
 
     install           install requirements.txt and download the two face models
     data              generate the synthetic data, then check OCR and face matching on it
@@ -10,7 +16,8 @@
 
 The warehouse steps do nothing when DATABASE_PROVIDER=sqlite, so the AMP also
 runs without Cloudera Data Warehouse. A failing command stops the job, and the
-AMP setup with it, at the step that needs attention.
+AMP setup with it, at the step that needs attention. start_app.py serves the
+Application.
 """
 
 import os
@@ -45,12 +52,30 @@ def run(step: str) -> int:
         return 0
     for command in STEPS[step]:
         print("$", " ".join(Path(c).name if c == PY else c for c in command), flush=True)
-        code = subprocess.run(command, cwd=ROOT).returncode
+        # Relay the output line by line: a job's kernel shows only what this process prints.
+        process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for line in process.stdout:
+            print(line, end="", flush=True)
+        code = process.wait()
         if code:
             print(f"FAIL: {step} stopped at the command above (exit code {code}).", flush=True)
             return code
     print(f"PASS: {step}")
     return 0
+
+
+def step(name: str) -> None:
+    """Run one step from a Cloudera AI job. A failure raises, which marks the job, and the AMP setup, failed."""
+    code = run(name)
+    if code:
+        raise RuntimeError(f"AMP step {name!r} failed with exit code {code}; see the output above.")
+
+
+def start_application() -> None:
+    """Serve the app from a Cloudera AI Application. The kernel already runs an event loop, so the server gets its own process."""
+    print("$ python -m app.run", flush=True)
+    code = subprocess.run([PY, "-m", "app.run"], cwd=ROOT).returncode
+    raise RuntimeError(f"The application stopped with exit code {code}.")
 
 
 def main() -> int:
