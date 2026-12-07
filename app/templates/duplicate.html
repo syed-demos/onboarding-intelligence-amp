@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Application found · {{ bank_name }}{% endblock %}
+{% block body %}
+<div class="journey">
+  <article class="card">
+    {% if duplicate.kind == 'existing_customer' %}
+    <p class="eyebrow">Already a customer</p>
+    <h1>You already bank with us</h1>
+    <p class="muted">This document belongs to an existing {{ bank_name }} customer, so we have not opened a second account.
+      Sign in to your banking app, or visit a branch if you need help.</p>
+    {% else %}
+    <p class="eyebrow">Application in progress</p>
+    <h1>You already have an application with us</h1>
+    <p class="muted">We have not created a second application. Our team is still working on the one you sent.</p>
+    {% endif %}
+    {% if reference %}
+    <dl class="facts"><div><dt>Your reference</dt><dd>{{ reference }}</dd></div></dl>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn primary" href="/status/{{ reference }}">View its status</a>
+      <a class="btn secondary" href="/">Back to home</a>
+    </div>
+    {% else %}
+    <p class="muted">For your security we do not show application details here. Use the reference we gave you,
+      with your date of birth, to track the application.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn primary" href="/status">Track an application</a>
+      <a class="btn secondary" href="/">Back to home</a>
+    </div>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}

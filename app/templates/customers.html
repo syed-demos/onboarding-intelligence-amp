@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Customers · {{ bank_name }}{% endblock %}
+{% block bank %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Customers</p>
+    <h1>{{ "Customers onboarded digitally" if source == 'onboarding' else sources[source] }}</h1>
+    <p class="muted">{{ "{:,}".format(counts.onboarded) }} of {{ "{:,}".format(counts.total) }} customers opened their account through digital onboarding; the rest banked with us before.</p>
+  </div>
+  <p class="muted">Showing {{ rows|length }} of {{ "{:,}".format(matched) }}{% if q %} matching “{{ q }}”{% endif %}</p>
+</section>
+
+<form class="filters search" method="get" action="/bank/customers" role="search">
+  <label>Search customers
+    <input type="search" name="q" value="{{ q }}" autofocus placeholder="Name, email, customer ID, account, document number, phone or OI- reference">
+  </label>
+  <label>Customers
+    <select name="source">
+      {% for key, label in sources.items() %}
+      <option value="{{ key }}" {% if source == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn primary" type="submit">Search</button>
+  {% if q %}<a class="btn secondary" href="/bank/customers?source={{ source }}">Clear</a>{% endif %}
+</form>
+
+<section class="panel">
+  <table class="clickable">
+    <thead><tr><th>Customer</th><th>Account number</th><th>City</th><th>Document</th><th>Channel</th><th>Decision</th><th>Customer since</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr onclick="location.href='/bank/customers/{{ row.customer_id }}'">
+        <td><span class="cust"><span class="face">{{ (row.full_name.split(' ')|map('first')|join('')|upper)[:2] }}<img src="/bank/customers/{{ row.customer_id }}/photo" alt="" loading="lazy" onerror="this.remove()"></span>
+          <span><a class="name" href="/bank/customers/{{ row.customer_id }}">{{ row.full_name }}</a>
+          <span class="sub">{{ row.customer_id }}{% if row.reference %} · {{ row.reference }}{% endif %}</span></span></span></td>
+        <td class="num">{{ row.account_number }}</td>
+        <td>{{ row.city or "—" }}</td>
+        <td>{% for code, name in doc_types if code == row.doc_type %}{{ name }}{% else %}—{% endfor %}</td>
+        <td>{{ channel_names.get(row.channel, row.channel) if row.channel else ("Branch, before digital onboarding" if row.source == 'existing' else "—") }}</td>
+        <td>{% if row.decision_source == 'auto' %}<span class="pill approved">Automatic</span>{% elif row.decision_source %}<span class="pill approved">Reviewer</span>{% else %}<span class="muted small">Existing customer</span>{% endif %}</td>
+        <td class="num">{{ (row.created_at or "")[:10] }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">{% if q %}No customers match “{{ q }}”.{% else %}No customers yet.{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

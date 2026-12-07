@@ -1,0 +1,20 @@
+name: Onboarding Intelligence
+
+entries:
+  - title: Onboarding Intelligence
+    label: onboarding-intelligence
+    short_description: |
+      Digital account opening for a fictional bank: OCR, face matching and rules in Cloudera AI, data in Iceberg on Cloudera Data Warehouse.
+    long_description: |
+      One Python application serves a customer portal, where applicants submit a document and a selfie that are read by OCR and compared by a face model running in the project, and a bank portal with an Executive Overview, a Verification Centre for reviewer decisions, customer profiles and the optional Ask Intelligence assistant on Cloudera AI Inference. The AMP installs the dependencies, generates 1,000 synthetic applications, creates and loads four Iceberg tables on an Impala virtual warehouse, and starts the Application. Every person, document and figure is synthetic.
+      Requires an Impala virtual warehouse in the same environment, a workload password, and Ranger permission to create a database and Iceberg tables. Set DATABASE_PROVIDER=sqlite to run without a warehouse.
+    image_path: "https://raw.githubusercontent.com/syed-demos/onboarding-intelligence-amp/main/assets/amp-thumbnail.png"
+    tags:
+      - Banking
+      - KYC
+      - OCR
+      - Iceberg
+      - Impala
+      - Cloudera Data Warehouse
+    git_url: "https://github.com/syed-demos/onboarding-intelligence-amp"
+    is_prototype: true

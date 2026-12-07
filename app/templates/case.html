@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}{{ application.declared_name }} · Verification Centre{% endblock %}
+{% block bank %}
+{% set app_id = application.application_id %}
+{% set score = application.face_score %}
+{% set passed = score is not none and score >= face_min %}
+<p class="crumbs">{% if is_open %}<a href="/bank/verification">Verification Centre</a>{% else %}<a href="/bank/applications">Applications</a>{% endif %} / {{ application.reference }}</p>
+
+<section class="case-head">
+  <div>
+    <h1>{{ application.declared_name }}
+      <span class="pill {{ application.status }}">{{ status_labels.get(application.status, application.status) }}</span>
+      {% if exception and is_open %}<span class="pill plain watch">{{ exception }}</span>{% endif %}</h1>
+    <p class="subtitle">Application verification · Individual {{ product_name }}</p>
+    <div class="meta">
+      <div><span>Reference</span><strong>{{ application.reference }}</strong></div>
+      <div><span>Channel</span><strong>{{ channel_names.get(application.channel, application.channel) }}</strong></div>
+      <div><span>Submitted</span><strong>{{ application.submitted_at[:16] }}</strong></div>
+      <div><span>Email</span><strong>{{ application.email }}</strong></div>
+      <div><span>Mobile</span><strong>{{ application.phone }}</strong></div>
+      <div><span>Decision</span><strong>{% if application.decision_source == 'auto' %}Automatic{% elif application.decision_source == 'reviewer' %}Reviewer{% else %}Pending{% endif %}</strong></div>
+    </div>
+  </div>
+  {% if is_open %}
+  <div class="assignee"><span class="avatar">{{ reviewer.split(' ')|map('first')|join('') }}</span>
+    <div><span>Assigned reviewer</span><strong>{{ reviewer }}</strong></div></div>
+  {% endif %}
+</section>
+
+<div class="provenance">
+  {% if application.is_live %}
+  <span class="tag live">Live: read by OCR and compared by the face model when submitted</span>
+  {% elif application.doc_path %}
+  <span class="tag">Seeded case: synthetic document and selfie, face score measured by the face model</span>
+  {% else %}
+  <span class="tag">Seeded record: results generated, no images stored</span>
+  {% endif %}
+  <span class="tag">Synthetic person and document</span>
+</div>
+
+{% if message %}<p class="banner error">{{ message }}</p>{% endif %}
+
+<section class="case">
+  <div>
+    <article class="panel">
+      <div class="panel-head"><h2>Identity verification</h2><span class="muted small">Document portrait compared with the submitted selfie</span></div>
+      <div class="compare">
+        <figure>
+          {% if crops['doc-face'] %}<img src="/bank/media/{{ app_id }}/doc-face" alt="Portrait on the document">
+          {% else %}<div class="empty">No document image</div>{% endif %}
+          <figcaption>Document portrait</figcaption>
+        </figure>
+        <div class="similarity {{ 'pass' if passed else 'fail' }}">
+          <p>Facial similarity score</p>
+          <span class="pill {{ 'normal' if passed else 'watch' }}">{{ "Above threshold" if passed else ("Below threshold" if score is not none else "Not compared") }}</span>
+          <strong>{{ "%.2f"|format(score) if score is not none else "—" }}</strong>
+          <div class="gauge"><i style="width:{{ ([[score or 0, 0]|max, 1]|min) * 100 }}%"></i><b style="left:{{ face_min * 100 }}%"></b></div>
+          <span>Configured threshold: {{ "%.2f"|format(face_min) }}</span>
+          {% if extracted.face and extracted.face.error %}<span>{{ extracted.face.error }}</span>{% endif %}
+        </div>
+        <figure>
+          {% if crops['selfie-face'] %}<img src="/bank/media/{{ app_id }}/selfie-face" alt="Face in the selfie">
+          {% elif application.selfie_path %}<img src="/bank/media/{{ app_id }}/selfie" alt="Selfie">
+          {% else %}<div class="empty">No selfie</div>{% endif %}
+          <figcaption>Submitted selfie</figcaption>
+        </figure>
+      </div>
+    </article>
+
+    <article class="panel">
+      <h2>Verification results</h2>
+      <ul class="checks">
+        {% for check in checks %}
+        <li>
+          <strong>{{ labels.get(check.check_name, check.check_name) }}</strong>
+          <span class="found">{{ check.found }}{% if check.expected and check.outcome != 'na' %} · expected {{ check.expected|lower }}{% endif %}</span>
+          {% if check.outcome == 'pass' %}<span class="pill pass">Passed</span>
+          {% elif check.outcome == 'na' %}<span class="pill na">Not applicable</span>
+          {% elif application.status == 'rejected' %}<span class="pill fail">Failed</span>
+          {% else %}<span class="pill review">Review required</span>{% endif %}
+        </li>
+        {% endfor %}
+        <li>
+          <strong>Duplicate customer check</strong>
+          <span class="found">No existing customer or open application holds this document</span>
+          <span class="pill pass">Passed</span>
+        </li>
+      </ul>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head"><h2>Extracted document data</h2>
+        <span class="muted small">Read as {{ (extracted.doc_type or "unknown")|replace('_', ' ') }} · declared {{ application.doc_type|replace('_', ' ') }}</span></div>
+      <table>
+        <thead><tr><th>Field</th><th>Entered by applicant</th><th>Read from document</th><th>OCR confidence</th></tr></thead>
+        <tbody>
+          {% set rows = [
+            ("Full name", application.declared_name, extracted.full_name),
+            ("Date of birth", application.declared_dob, extracted.dob),
+            ("Document number", application.declared_doc_number, extracted.doc_number),
+            ("Nationality", application.nationality or "—", extracted.nationality),
+            ("Expiry date", "—", extracted.expiry)
+          ] %}
+          {% for label, declared, read in rows %}
+          {% set value = read.value if read is mapping else "" %}
+          <tr>
+            <td>{{ label }}</td>
+            <td>{{ declared }}</td>
+            <td class="{{ 'differs' if value and declared != '—' and value|upper|replace(' ', '') != declared|upper|replace(' ', '') }}">{{ value or "Not read" }}</td>
+            <td>{% if read is mapping and read.confidence is not none %}
+              <span class="conf {{ 'low' if read.confidence < 0.85 }}"><span class="track"><i style="width:{{ read.confidence * 100 }}%"></i></span>{{ (read.confidence * 100)|round|int }}%</span>
+              {% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if extracted.raw_lines %}
+      <details><summary>Text the OCR engine returned</summary><pre>{{ extracted.raw_lines|join('\n') }}</pre></details>
+      {% endif %}
+      {% if extracted.error %}<p class="banner error">{{ extracted.error }}</p>{% endif %}
+    </article>
+
+    {% if application.doc_path %}
+    <article class="panel">
+      <h2>Submitted evidence</h2>
+      <div class="media-grid">
+        <img class="doc-image" src="/bank/media/{{ app_id }}/doc" alt="Identity document as submitted">
+        {% if application.selfie_path %}<img class="selfie-image" src="/bank/media/{{ app_id }}/selfie" alt="Selfie as submitted">{% endif %}
+      </div>
+    </article>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if is_open %}
+    <article class="action {{ advice.tone }}">
+      <p class="eyebrow">Recommended next action</p>
+      <h2>{{ advice.title }}</h2>
+      <p>{{ advice.text }}</p>
+      {% if advice.issues|length > 1 or (advice.issues and application.status != 'under_review') %}
+      <ol class="issues">
+        {% for issue in advice.issues %}
+        <li><strong>{{ issue.name }}</strong> <span class="check">{{ issue.check }}</span>
+          {% if issue.found %}<span class="found">{{ issue.found }}</span>{% endif %}
+          {% if application.status == 'under_review' %}<span class="todo">{{ issue.text }}</span>{% endif %}</li>
+        {% endfor %}
+      </ol>
+      {% elif advice.issues and advice.issues[0].found %}
+      <p class="found">{{ advice.issues[0].check }}: {{ advice.issues[0].found }}</p>
+      {% endif %}
+      {% if application.status == 'under_review' %}
+      <form class="decide" method="post" action="/bank/applications/{{ app_id }}/decision">
+        <label>Message to the applicant
+          <textarea name="note" rows="3" placeholder="Shown on the applicant's status page. Required to reject or to request information.">{{ advice.note }}</textarea>
+        </label>
+        <button class="btn approve" name="action" value="approve" type="submit" {% if not advice.approve %}disabled{% endif %}>Approve and open account</button>
+        {% if not advice.approve %}<p class="blocked">Approval is unavailable until a replacement selfie passes facial similarity.</p>{% endif %}
+        <div class="row">
+          <button class="btn {{ 'primary' if not advice.approve else 'secondary' }}" name="action" value="request_info" type="submit">Request information</button>
+          <button class="btn danger" name="action" value="reject" type="submit">Reject</button>
+        </div>
+      </form>
+      {% endif %}
+    </article>
+    {% endif %}
+
+    <article class="panel" style="margin-top:14px">
+      <h2>What the applicant sees</h2>
+      <p class="quote">{{ application.customer_message }}</p>
+      {% if customer %}
+      <p class="small" style="margin-top:12px"><a class="name" href="/bank/customers/{{ customer.customer_id }}">{{ customer.full_name }}</a> · account <span class="num">{{ customer.account_number or "—" }}</span>
+        · {{ "onboarded here" if customer.source == 'onboarding' else "existing customer" }}</p>
+      {% endif %}
+    </article>
+
+    <article class="panel">
+      <h2>Application history</h2>
+      <ol class="history">
+        {% for event in events %}
+        {% set known = event.actor in actors %}
+        <li>
+          <span class="who {{ 'reviewer' if not known or event.actor == 'bank' else event.actor }}">
+            {% if known %}{{ actors[event.actor][:1] }}{% else %}{{ event.actor.split(' ')|map('first')|join('') }}{% endif %}</span>
+          <div>
+            <strong>{{ actors.get(event.actor, event.actor) }}</strong>{% if not known %} <span class="muted small">· Reviewer</span>{% endif %}
+            <span class="when"> · {{ event.at[:16] }}</span>
+            <span class="text">{% if event.from_status and event.from_status != event.to_status %}{{ status_labels.get(event.from_status, event.from_status) }} → {% endif %}{{ status_labels.get(event.to_status, event.to_status) }}{% if event.note %}: {{ event.note }}{% endif %}</span>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </article>
+  </div>
+</section>
+{% endblock %}

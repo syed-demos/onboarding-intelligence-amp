@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+data/out
+data/uploads
+data/specimens
+data/scenarios
+data/selfies
+data/models

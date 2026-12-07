@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}{{ status.reference }} · {{ bank_name }}{% endblock %}
+{% block body %}
+<div class="dossier" id="status" data-reference="{{ status.reference }}" data-status="{{ status.status }}"
+     data-updated="{{ status.updated_at }}">
+  {% if message %}<p class="banner error">{{ message }}</p>{% endif %}
+
+  {% if status.status == 'approved' %}
+  <article class="card flush">
+    <div class="head">
+      <div class="row"><span class="brand">{{ bank_name|upper }}</span><span class="tag-demo">Synthetic demo</span></div>
+      <h1>Welcome aboard, {{ status.first_name }}!</h1>
+      <p>Your account has been successfully opened in our demonstration environment.</p>
+    </div>
+    <div class="body">
+      <div class="account">
+        <div class="product-name"><span class="logo-mark" style="width:26px;height:26px;font-size:13px;border-radius:7px">{{ bank_name[:1] }}</span>{{ product_name }}</div>
+        <dl>
+          <div><dt>Account holder</dt><dd>{{ status.name }}</dd></div>
+          <div><dt>Synthetic account number</dt><dd class="number">{{ status.account_display }}</dd></div>
+        </dl>
+      </div>
+      <dl class="facts">
+        <div><dt>Application reference</dt><dd>{{ status.reference }}</dd></div>
+        <div><dt>Application status</dt><dd><span class="pill approved">Approved</span></dd></div>
+      </dl>
+      <p class="muted small">Your debit card and app sign-in details would follow here in a real account opening.</p>
+    </div>
+  </article>
+
+  {% elif status.status == 'rejected' %}
+  <article class="card">
+    <p class="eyebrow">Application {{ status.reference }}</p>
+    <h1>We couldn't open your account online</h1>
+    <p class="message">{{ status.message }}</p>
+    <dl class="facts">
+      <div><dt>Reference</dt><dd>{{ status.reference }}</dd></div>
+      <div><dt>Status</dt><dd><span class="pill rejected">{{ status.label }}</span></dd></div>
+    </dl>
+    <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap">
+      <a class="btn primary" href="/apply">Start a new application</a>
+      <a class="btn secondary" href="/">Back to home</a>
+    </div>
+  </article>
+
+  {% elif status.status == 'info_requested' %}
+  <article class="card">
+    <p class="eyebrow">Application {{ status.reference }}</p>
+    <h1>We need one more thing, {{ status.first_name }}</h1>
+    <p class="message">{{ status.message }}</p>
+    <form method="post" action="/status/{{ status.reference }}/reupload" enctype="multipart/form-data" id="reupload">
+      <div class="camera-stage" id="stage">
+        <p class="idle" id="cam-idle">Take a new selfie with your camera.</p>
+        <video id="camera" playsinline muted hidden></video>
+        <img id="selfie-preview" alt="Your new selfie" hidden>
+        <div class="guide" id="guide" hidden><p class="hint">Centre your face in the oval</p></div>
+        <canvas id="snap" hidden></canvas>
+      </div>
+      <div class="camera-actions">
+        <button class="btn secondary" type="button" id="cam-start">Start camera</button>
+        <button class="btn primary" type="button" id="cam-take" hidden>Capture</button>
+        <button class="btn secondary" type="button" id="cam-retake" hidden>Retake</button>
+      </div>
+      <div class="fields" style="margin-top:14px">
+        <label>Or upload a new selfie <input name="selfie" id="f-selfie" type="file" accept="image/png,image/jpeg"></label>
+        <label>New photo of your document (if asked) <input name="document" type="file" accept="image/png,image/jpeg"></label>
+      </div>
+      <div class="nav" style="margin-top:16px"><button class="btn primary block" type="submit">Send to {{ bank_name }}</button></div>
+    </form>
+  </article>
+  {% if replacement %}
+  <button class="presenter-toggle" type="button" id="use-replacement" data-url="{{ replacement }}">Presenter: use replacement selfie</button>
+  {% endif %}
+
+  {% else %}
+  <article class="card">
+    <p class="eyebrow">Application {{ status.reference }}</p>
+    <h1>We're reviewing your application, {{ status.first_name }}</h1>
+    <p class="muted">{{ status.message }}</p>
+    <ol class="timeline">
+      <li class="done"><b class="dot">✓</b><div><strong>Application received</strong><span>{{ status.submitted_at[:16] }}</span></div></li>
+      <li class="done"><b class="dot">✓</b><div><strong>Automated identity checks</strong><span>Document read and selfie compared</span></div></li>
+      <li class="now"><b class="dot"></b><div><strong>Specialist review</strong><span>One of our team is checking a detail</span></div></li>
+      <li><b class="dot"></b><div><strong>Decision</strong><span>You will see it here</span></div></li>
+    </ol>
+    <dl class="facts">
+      <div><dt>Reference</dt><dd>{{ status.reference }}</dd></div>
+      <div><dt>Last update</dt><dd>{{ status.updated_at[:16] }}</dd></div>
+    </dl>
+    <p class="live-note"><b class="pulse"></b> This page updates by itself. Keep your reference to check again later.</p>
+  </article>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const box = document.getElementById("status");
+  const current = box.dataset.status;
+  const updated = box.dataset.updated;
+
+  if (["under_review", "info_requested"].includes(current)) {
+    setInterval(async () => {
+      try {
+        const response = await fetch(`/api/status/${box.dataset.reference}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.status !== current || (current !== "info_requested" && data.updated_at !== updated)) window.location.reload();
+      } catch (error) {}
+    }, 3000);
+  }
+
+  const take = document.getElementById("cam-take");
+  if (!take) return;
+  const $ = (id) => document.getElementById(id);
+  const video = $("camera"), preview = $("selfie-preview"), canvas = $("snap"), input = $("f-selfie");
+  let stream = null;
+
+  function setSelfie(file) {
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    $("cam-idle").hidden = true;
+    $("cam-start").hidden = true;
+    take.hidden = true;
+    $("cam-retake").hidden = false;
+  }
+  async function start() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    } catch (error) {
+      $("cam-idle").textContent = "The camera is not available. Upload a photo instead.";
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    video.hidden = false; $("guide").hidden = false; preview.hidden = true; $("cam-idle").hidden = true;
+    $("cam-start").hidden = true; $("cam-retake").hidden = true; take.hidden = false;
+  }
+  function stop() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null; video.hidden = true; $("guide").hidden = true;
+  }
+  $("cam-start").addEventListener("click", start);
+  $("cam-retake").addEventListener("click", start);
+  take.addEventListener("click", () => {
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(canvas.width, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0);
+    canvas.toBlob((blob) => { stop(); setSelfie(new File([blob], "selfie.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.92);
+  });
+  input.addEventListener("change", () => input.files[0] && (stop(), setSelfie(input.files[0])));
+  const demo = $("use-replacement");
+  if (demo) demo.addEventListener("click", async () => {
+    const blob = await (await fetch(demo.dataset.url)).blob();
+    setSelfie(new File([blob], "selfie.jpg", { type: "image/jpeg" }));
+    demo.hidden = true;
+  });
+})();
+</script>
+{% endblock %}

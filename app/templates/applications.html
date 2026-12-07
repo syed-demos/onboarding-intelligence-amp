@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Applications · {{ bank_name }}{% endblock %}
+{% block bank %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Applications</p>
+    <h1>Live and historical applications</h1>
+  </div>
+  <p class="muted">Showing {{ rows|length }} of {{ "{:,}".format(total) }}</p>
+</section>
+
+<form class="filters" method="get" action="/bank/applications">
+  <label>Reference or name <input name="q" value="{{ q }}" placeholder="OI-… or a name"></label>
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      {% for key, label in status_labels.items() %}
+      <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Channel
+    <select name="channel">
+      <option value="">Any</option>
+      {% for code, name in channels %}
+      <option value="{{ code }}" {% if channel == code %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>From <input name="start" type="date" value="{{ start or day }}"></label>
+  <label>To <input name="end" type="date" value="{{ end or day }}"></label>
+  {% if check %}<input type="hidden" name="check" value="{{ check }}">{% endif %}
+  <button class="btn primary" type="submit">Filter</button>
+</form>
+{% if check %}
+<p class="active-filter">Failed check: <strong>{{ fail_labels.get(check, check) }}</strong>
+  <a href="/bank/applications?{{ {'status': status, 'channel': channel, 'start': start, 'end': end, 'q': q}|urlencode }}">Remove</a></p>
+{% endif %}
+
+<section class="panel">
+  <table>
+    <thead>
+      <tr><th>Applicant</th><th>Exception</th><th>Channel</th><th>Evidence</th><th>Submitted</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a class="name" href="/bank/applications/{{ row.application_id }}">{{ row.declared_name }}</a>
+          <span class="sub">{{ row.reference }}{% if row.is_live %} · <span class="tag live">Live</span>{% endif %}</span></td>
+        <td>{{ exceptions.get(row.application_id) or "—" }}</td>
+        <td>{{ channel_names.get(row.channel, row.channel) }}</td>
+        <td>{% if row.doc_path %}<span class="tag">Document and selfie</span>{% else %}<span class="muted small">Record only</span>{% endif %}</td>
+        <td class="num">{{ row.submitted_at[:16] }}</td>
+        <td><span class="pill {{ row.status }}">{{ status_labels.get(row.status, row.status) }}</span>
+          {% if row.decision_source %}<span class="sub">{{ "Automatic" if row.decision_source == 'auto' else "Reviewer" }}</span>{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No applications match these filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

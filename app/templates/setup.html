@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Setup needed · {{ bank_name }}{% endblock %}
+{% macro notice() %}
+<article class="card">
+  <h1>The demo data is not ready</h1>
+  <p>From the project folder, run <code>make setup</code> and then <code>make demo</code>.</p>
+</article>
+{% endmacro %}
+{% block body %}{{ notice() }}{% endblock %}
+{% block bank %}{{ notice() }}{% endblock %}

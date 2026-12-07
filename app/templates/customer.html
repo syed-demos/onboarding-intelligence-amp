@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ c.full_name }} · Customers{% endblock %}
+{% block bank %}
+{% set onboarded = c.source == 'onboarding' %}
+{% set account = c.account_number or "" %}
+<p class="crumbs"><a href="/bank/customers{{ '' if onboarded else '?source=existing' }}">Customers</a> / {{ c.customer_id }}</p>
+
+<section class="case-head profile-head">
+  <div class="profile-id">
+    <span class="portrait">{{ (c.full_name.split(' ')|map('first')|join('')|upper)[:2] }}
+      {% if c.photo_path %}<img src="/bank/customers/{{ c.customer_id }}/photo" alt="Photo of {{ c.full_name }} on file" onerror="this.remove()">{% endif %}</span>
+    <div>
+      <h1>{{ c.full_name }} <span class="pill approved">Active account</span>
+        <span class="pill plain">{{ "Onboarded digitally" if onboarded else "Existing customer" }}</span></h1>
+      <p class="subtitle">Individual {{ product_name if onboarded else "current account" }} · customer since {{ (c.created_at or "")[:10] }}</p>
+      <div class="meta">
+        <div><span>Customer ID</span><strong>{{ c.customer_id }}</strong></div>
+        <div><span>Account number</span><strong>{{ account[:4] }} {{ account[4:8] }} {{ account[8:] }}</strong></div>
+        <div><span>Account opened</span><strong>{{ (c.created_at or "")[:16] }}</strong></div>
+        <div><span>Opened through</span><strong>{{ channel_names.get(application.channel, application.channel) if application else "Branch" }}</strong></div>
+        {% if application %}<div><span>Application</span><strong><a href="/bank/applications/{{ application.application_id }}">{{ application.reference }}</a></strong></div>{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="provenance"><span class="tag">Synthetic person, address and document</span></div>
+
+<section class="case">
+  <div>
+    <article class="panel">
+      <h2>Personal details</h2>
+      <dl class="details">
+        <div><dt>Full name</dt><dd>{{ c.full_name }}</dd></div>
+        <div><dt>Date of birth</dt><dd>{{ c.dob }}{% if age is not none %} <span class="muted">· {{ age }} years</span>{% endif %}</dd></div>
+        <div><dt>Nationality</dt><dd>{{ c.nationality or "—" }}</dd></div>
+        <div><dt>Occupation</dt><dd>{{ c.occupation or "Not provided" }}</dd></div>
+      </dl>
+    </article>
+
+    <article class="panel">
+      <h2>Contact and address</h2>
+      <dl class="details">
+        <div><dt>Email</dt><dd>{{ c.email or "—" }}</dd></div>
+        <div><dt>Mobile</dt><dd class="num">{{ c.phone or "—" }}</dd></div>
+        <div class="wide"><dt>Home address</dt><dd>{% if c.address %}{{ c.address }}<br>{{ c.city }}, {{ c.nationality or "Demoland" }}{% else %}Not provided{% endif %}</dd></div>
+      </dl>
+    </article>
+
+    <article class="panel">
+      <h2>Identity document</h2>
+      <dl class="details">
+        <div><dt>Type</dt><dd>{% for code, name in doc_types if code == c.doc_type %}{{ name }}{% else %}—{% endfor %}</dd></div>
+        <div><dt>Number</dt><dd class="num">{{ c.doc_number }}</dd></div>
+        <div><dt>Expiry date</dt><dd>{{ c.doc_expiry or "—" }}
+          {% if c.doc_expiry %}<span class="pill {{ 'watch' if expired else 'normal' }}">{{ "Expired, ask for a current document" if expired else "Valid" }}</span>{% endif %}</dd></div>
+        <div><dt>Verified by</dt><dd>{{ "OCR and face comparison at onboarding" if application else "Branch staff when the account was opened" }}</dd></div>
+      </dl>
+    </article>
+  </div>
+
+  <div>
+    {% if application %}
+    <article class="panel">
+      <h2>Onboarding verification</h2>
+      <dl class="details single">
+        <div><dt>Submitted</dt><dd class="num">{{ application.submitted_at[:16] }}</dd></div>
+        <div><dt>Decision</dt><dd>{{ "Approved automatically" if application.decision_source == 'auto' else "Approved by " ~ (decided_by or "a reviewer") }}
+          <span class="muted">· {{ (application.decided_at or "")[:16] }}</span></dd></div>
+        <div><dt>Processing time</dt><dd>{{ "%.1f"|format((application.processing_ms or 0) / 1000) }} s</dd></div>
+        <div><dt>Facial similarity</dt><dd>{{ "%.2f"|format(application.face_score) if application.face_score is not none else "—" }}
+          <span class="muted">· threshold {{ "%.2f"|format(face_min) }}</span></dd></div>
+        <div><dt>OCR confidence</dt><dd>{{ ((application.ocr_confidence or 0) * 100)|round|int }}%</dd></div>
+      </dl>
+      <ul class="checks compact">
+        {% for check in c.checks if check.outcome != 'na' %}
+        <li><strong>{{ labels.get(check.check_name, check.check_name) }}</strong>
+          <span class="found">{{ check.found }}</span>
+          <span class="pill {{ 'pass' if check.outcome == 'pass' else 'review' }}">{{ "Passed" if check.outcome == 'pass' else "Reviewed" }}</span></li>
+        {% endfor %}
+      </ul>
+    </article>
+
+    <article class="panel">
+      <h2>Onboarding history</h2>
+      <ol class="history">
+        {% for event in c.events %}
+        {% set known = event.actor in actors %}
+        <li>
+          <span class="who {{ 'reviewer' if not known or event.actor == 'bank' else event.actor }}">
+            {% if known %}{{ actors[event.actor][:1] }}{% else %}{{ event.actor.split(' ')|map('first')|join('') }}{% endif %}</span>
+          <div>
+            <strong>{{ actors.get(event.actor, event.actor) }}</strong>
+            <span class="when"> · {{ event.at[:16] }}</span>
+            <span class="text">{{ status_labels.get(event.to_status, event.to_status) }}{% if event.note %}: {{ event.note }}{% endif %}</span>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </article>
+    {% else %}
+    <article class="panel">
+      <h2>Relationship</h2>
+      <p class="muted">An existing customer. The account was opened at a branch before digital onboarding, so there is no onboarding application on file.</p>
+    </article>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

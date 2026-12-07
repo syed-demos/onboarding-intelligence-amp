@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn>=0.32
+jinja2>=3.1
+python-multipart>=0.0.12
+itsdangerous>=2.2
+rapidocr-onnxruntime>=1.4
+opencv-python-headless>=4.10
+pillow>=10.4
+faker>=30
+rapidfuzz>=3.10
+impyla>=0.19
+pytest>=8
+pyyaml>=6
+httpx>=0.27

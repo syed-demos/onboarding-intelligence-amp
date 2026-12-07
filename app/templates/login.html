@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Digital Onboarding Operations Centre{% endblock %}
+{% block bank %}
+<div class="login">
+  <article class="card">
+    <p class="eyebrow">{{ bank_name }} staff</p>
+    <h1>Digital Onboarding Operations Centre</h1>
+    <p class="muted">Sign in as one of the fictional reviewers. Every decision you make is recorded under that name.</p>
+    {% if message %}<p class="banner error">{{ message }}</p>{% endif %}
+    <form class="fields" method="post" action="/bank/login">
+      <label>Reviewer
+        <select name="reviewer">
+          {% for name in reviewers %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Password <input name="password" type="password" required autofocus></label>
+      <button class="btn primary block" type="submit">Sign in</button>
+    </form>
+  </article>
+</div>
+{% endblock %}

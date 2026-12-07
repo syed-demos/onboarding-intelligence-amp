@@ -1,0 +1,186 @@
+{% if page != 'overview' %}<button class="btn primary ask ask-launcher" type="button" id="ask-launcher" data-ask-open aria-controls="assistant">Ask Intelligence</button>{% endif %}
+<aside class="assistant" id="assistant" aria-label="Ask Intelligence" hidden>
+  <span class="a-grip" id="a-grip" title="Drag to resize · double-click to reset" aria-hidden="true"></span>
+  <header>
+    <div><strong>Ask Intelligence</strong><span>Answers from live onboarding data</span></div>
+    <button type="button" class="link-button" id="ask-settings">Settings</button>
+    <button type="button" class="link-button" id="ask-clear">Clear</button>
+    <button type="button" class="close" id="ask-close" aria-label="Close">×</button>
+  </header>
+  <div class="a-log" id="a-log" aria-live="polite">
+    <div class="a-empty" id="a-empty">
+      <p>Ask about applications, approvals, rejections, failed checks, channels, accounts opened or trends. Every figure comes from a SQL query on the live data; the language model only chooses which query to run.</p>
+    </div>
+  </div>
+  <details class="a-suggest" id="a-suggest" open>
+    <summary>Suggested questions</summary>
+    <div>{% for q in suggestions %}<button type="button" class="chip" data-suggestion="{{ loop.index0 }}">{{ q }}</button>{% endfor %}</div>
+  </details>
+  <form class="a-form" id="a-form">
+    <input id="a-input" maxlength="500" autocomplete="off" placeholder="e.g. Which channel had the most rejections last week?">
+    <button class="btn primary" type="submit">Ask</button>
+  </form>
+  <form class="a-setup" id="a-setup" hidden>
+    <h3>Connect a language model</h3>
+    <p>A one-time setup. Ask Intelligence uses a model on Cloudera AI Inference only to choose which query answers a question: it receives the question, never customer data, and every figure comes from SQL. The connection is tested, then saved to <code>.env</code> on this server.</p>
+    <label>Endpoint URL<input name="url" type="url" required value="{{ assistant.url }}" placeholder="https://…/v1" autocomplete="off"></label>
+    <label>Model id<input name="model" required value="{{ assistant.model }}" placeholder="The model served at that endpoint" autocomplete="off"></label>
+    <label>API key<input name="key" type="password" autocomplete="new-password"
+      placeholder="{{ 'Saved · leave blank to keep it' if assistant.has_key else 'A token that can call the endpoint' }}"></label>
+    <label>Timeout (seconds)<input name="timeout" type="number" min="1" max="300" value="{{ assistant.timeout }}"></label>
+    <p class="a-setup-error" id="a-setup-error" role="alert" hidden></p>
+    <div class="a-setup-actions">
+      <button class="btn primary" type="submit" id="a-setup-save">Test and save</button>
+      <button class="btn secondary" type="button" id="a-setup-skip">{{ 'Cancel' if assistant.url else 'Skip, use suggested questions' }}</button>
+    </div>
+  </form>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const panel = $("assistant"), log = $("a-log"), input = $("a-input"), launcher = $("ask-launcher");
+  const setup = $("a-setup"), setupError = $("a-setup-error");
+  // The conversation and open state follow the reviewer across bank pages for this browser tab.
+  const KEY = "oi-assistant", SIZE = "oi-assistant-size";
+  let configured = {{ 'true' if assistant.url else 'false' }}, pending = 0, state;
+  try { state = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { state = {}; }
+  state.turns = state.turns || [];
+  const save = () => sessionStorage.setItem(KEY, JSON.stringify({
+    open: state.open, skipped: state.skipped, scroll: log.scrollTop, turns: state.turns.slice(-20) }));
+
+  // Live data reloads the page; hold it only while a reload would lose something.
+  window.holdRefresh = () => !panel.hidden && (pending > 0 || !setup.hidden || input.value.trim() !== "");
+
+  try {
+    const size = JSON.parse(localStorage.getItem(SIZE));
+    if (size) { panel.style.width = size.w + "px"; panel.style.height = size.h + "px"; }
+  } catch (e) {}
+  $("a-grip").addEventListener("pointerdown", (down) => {
+    down.preventDefault();
+    const box = panel.getBoundingClientRect();
+    const move = (e) => {
+      panel.style.width = Math.min(Math.max(box.width - (e.clientX - down.clientX), 320), innerWidth - 24) + "px";
+      panel.style.height = Math.min(Math.max(box.height - (e.clientY - down.clientY), 280), innerHeight - 24) + "px";
+    };
+    const up = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+      localStorage.setItem(SIZE, JSON.stringify({ w: panel.offsetWidth, h: panel.offsetHeight }));
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  });
+  $("a-grip").addEventListener("dblclick", () => {
+    panel.style.width = panel.style.height = ""; localStorage.removeItem(SIZE);
+  });
+
+  function bubble(question, html) {
+    $("a-empty").hidden = true;
+    $("a-suggest").open = false;
+    const turn = document.createElement("div");
+    turn.className = "a-turn";
+    const q = document.createElement("p");
+    q.className = "a-question";
+    q.textContent = question;
+    const a = document.createElement("div");
+    a.className = "a-answer";
+    a.innerHTML = html || '<p class="a-wait"><span class="spinner"></span> Querying live data…</p>';
+    turn.append(q, a);
+    log.append(turn);
+    log.scrollTop = log.scrollHeight;
+    return a;
+  }
+
+  function showSetup(on) {
+    setup.hidden = !on;
+    [log, $("a-suggest"), $("a-form"), $("ask-clear")].forEach((n) => (n.hidden = on));
+    setupError.hidden = true;
+    (on ? setup.querySelector("input") : input).focus({ preventScroll: true });
+  }
+  function open() {
+    panel.hidden = false;
+    if (launcher) launcher.hidden = true;
+    state.open = true; save();
+    showSetup(!configured && !state.skipped);
+  }
+  function close() {
+    panel.hidden = true;
+    if (launcher) launcher.hidden = false;
+    state.open = false; save();
+  }
+
+  async function ask(question, suggestion) {
+    const target = bubble(question);
+    const history = state.turns.filter((t) => t.plan).slice(-6).map((t) => ({ question: t.question, plan: t.plan }));
+    pending++;
+    try {
+      const response = await fetch("/bank/api/intelligence", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(suggestion === undefined ? { question, history } : { suggestion, history }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Request failed");
+      target.innerHTML = data.html;
+      state.turns.push({ question, plan: data.plan, html: data.html });
+    } catch (error) {
+      target.innerHTML = '<article class="answer error"><h3>Something went wrong</h3><p class="sentence">The question could not be answered. Try again, or choose a suggested question.</p></article>';
+    } finally {
+      pending--;
+    }
+    log.scrollTop = log.scrollHeight;
+    save();
+  }
+
+  state.turns.forEach((t) => bubble(t.question, t.html));
+  if (state.scroll !== undefined) log.scrollTop = state.scroll;
+  if (state.open) open();
+  addEventListener("pagehide", save);
+  let scrolled;
+  log.addEventListener("scroll", () => { clearTimeout(scrolled); scrolled = setTimeout(save, 200); });
+
+  document.querySelectorAll("[data-ask-open]").forEach((b) => b.addEventListener("click", () => (panel.hidden ? open() : close())));
+  $("ask-close").addEventListener("click", close);
+  $("ask-clear").addEventListener("click", () => {
+    state.turns = []; save();
+    log.querySelectorAll(".a-turn").forEach((n) => n.remove());
+    $("a-empty").hidden = false;
+  });
+  document.querySelectorAll("[data-suggestion]").forEach((b) =>
+    b.addEventListener("click", () => ask(b.textContent, Number(b.dataset.suggestion))));
+  $("a-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    input.value = "";
+    ask(question);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) close(); });
+
+  $("ask-settings").addEventListener("click", () => showSetup(setup.hidden));
+  $("a-setup-skip").addEventListener("click", () => { state.skipped = true; save(); showSetup(false); });
+  setup.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $("a-setup-save");
+    button.disabled = true; button.textContent = "Testing connection…";
+    setupError.hidden = true;
+    try {
+      const response = await fetch("/bank/api/intelligence/setup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(setup))),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The settings could not be saved.");
+      configured = true;
+      setup.elements.key.value = "";
+      setup.elements.key.placeholder = "Saved · leave blank to keep it";
+      $("a-setup-skip").textContent = "Cancel";
+      showSetup(false);
+      $("a-empty").hidden = false;
+      $("a-empty").insertAdjacentHTML("beforeend", '<article class="answer info"><h3>Model connected</h3><p class="sentence">Ask your own questions now. The settings are saved, so this setup is not needed again.</p></article>');
+    } catch (error) {
+      setupError.textContent = error.message;
+      setupError.hidden = false;
+    } finally {
+      button.disabled = false; button.textContent = "Test and save";
+    }
+  });
+})();
+</script>

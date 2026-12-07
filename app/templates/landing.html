@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ bank_name }} · Open an account{% endblock %}
+{% block body %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">{{ product_name }}</p>
+    <h1>Banking that opens in minutes, not days</h1>
+    <p class="lead">Open your {{ bank_name }} account from your phone. Scan your passport or national ID, take a selfie,
+      and most applications are approved straight away. No branch visit, no paperwork.</p>
+    <div class="actions">
+      <a class="btn primary" href="/apply">Get started</a>
+      <a class="btn secondary" href="/status">Track an application</a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <div class="bank-card" aria-hidden="true">
+      <div class="row"><span class="brand">{{ bank_name|upper }}</span><span class="chip"></span></div>
+      <div class="number">7001 •••• •••• ••••</div>
+      <div class="row">
+        <div><small>Account</small>{{ product_name }}</div>
+        <div><small>Status</small>Ready in minutes</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="props">
+  <article class="prop"><b>01</b><h2>Guided, step by step</h2><p>Five short screens. We read your document for you, so there is little to type.</p></article>
+  <article class="prop"><b>02</b><h2>Verified securely</h2><p>Your selfie is compared with your document photo to confirm it is really you.</p></article>
+  <article class="prop"><b>03</b><h2>Always know where you stand</h2><p>Every application gets a reference. If we need to check something, you can follow it live.</p></article>
+</section>
+{% endblock %}

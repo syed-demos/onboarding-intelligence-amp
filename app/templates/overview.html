@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% import "_charts.html" as charts %}
+{% block title %}Executive Overview · {{ bank_name }}{% endblock %}
+{% block bank %}
+{% set f = figures %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Executive Overview</p>
+    <h1>Digital onboarding performance</h1>
+    <p class="muted">{{ days[0].day }} to {{ days[-1].day }} · {{ "{:,}".format(f.today) }} applications today{% if f.live %} · {{ f.live }} submitted live{% endif %}</p>
+  </div>
+  <div class="head-actions">
+    <p class="muted small"><b class="pulse"></b> Live data · updates when an application arrives or changes</p>
+    <button class="btn primary ask" type="button" data-ask-open aria-controls="assistant">Ask Intelligence</button>
+  </div>
+</section>
+
+<section class="kpis six">
+  <article class="kpi">
+    <p>Total applications</p>
+    <strong>{{ "{:,}".format(f.total) }}</strong>
+    <span>{{ "{:,}".format(f.today) }} today</span>
+  </article>
+  <article class="kpi">
+    <p>Automatic approval rate</p>
+    <strong>{{ f.auto_rate }}%</strong>
+    <span>{{ "{:,}".format(f.auto_approved) }} of {{ "{:,}".format(f.total) }} with no one involved</span>
+  </article>
+  <article class="kpi">
+    <p>New accounts opened</p>
+    <strong>{{ "{:,}".format(f.accounts_opened) }}</strong>
+    <span>of {{ "{:,}".format(f.total) }} applications</span>
+  </article>
+  <article class="kpi">
+    <p>Pending resolution</p>
+    <strong>{{ "{:,}".format(f.pending) }}</strong>
+    <span>of {{ "{:,}".format(f.total) }} · {{ f.info_requested }} waiting on the applicant</span>
+  </article>
+  <article class="kpi">
+    <p>Rejection rate</p>
+    <strong>{{ f.rejected_rate }}%</strong>
+    <span>{{ "{:,}".format(f.rejected) }} of {{ "{:,}".format(f.total) }}</span>
+  </article>
+  <article class="kpi">
+    <p>Avg. processing time</p>
+    <strong>{{ f.avg_seconds }}s</strong>
+    <span>document to decision, over {{ "{:,}".format(f.timed) }} applications</span>
+  </article>
+</section>
+
+<section class="exec">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Business performance</h2>
+      <ul class="chart-key">
+        <li><b class="swatch sw-volume"></b>Applications</li>
+        <li><b class="swatch sw-opened"></b>Accounts opened</li>
+      </ul>
+    </div>
+    {{ charts.trend(chart) }}
+  </article>
+
+  <article class="panel">
+    <h2>Application outcomes</h2>
+    <div class="stack" role="img" aria-label="Outcome mix">
+      {% for key, label, n in outcomes %}<i class="sw-{{ key }}" style="width:{{ (n * 100 / f.total) if f.total else 0 }}%"></i>{% endfor %}
+    </div>
+    <ul class="legend">
+      {% for key, label, n in outcomes %}
+      <li><b class="swatch sw-{{ key }}"></b><span>{{ label }}</span><strong>{{ "{:,}".format(n) }}</strong>
+        <em>{{ "%.1f"|format(n * 100 / f.total) if f.total else 0 }}%</em></li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="exec lower">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>Top verification exceptions</h2>
+      <a class="btn secondary small" href="/bank/verification">Verification Centre</a>
+    </div>
+    {% set top = reasons[0].n if reasons else 1 %}
+    <ul class="bars">
+      {% for row in reasons %}
+      <li><div class="row"><span>{{ row.label }}</span><strong class="num">{{ row.n }} of {{ f.pending }} pending</strong></div>
+        <div class="track"><i style="width:{{ row.n * 100 / top }}%"></i></div></li>
+      {% else %}
+      <li class="muted">No pending exceptions.</li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="panel">
+    <h2>Operational insights</h2>
+    <ul class="insights">
+      {% for item in insights %}
+      <li><p>{{ item.title }}</p><strong>{{ "{:,}".format(item.value) }}</strong><span>{{ item.text }}</span></li>
+      {% else %}
+      <li class="muted">No exceptions recorded yet.</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+{% endblock %}

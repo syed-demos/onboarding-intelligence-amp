@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Open an account · {{ bank_name }}{% endblock %}
+{% block body %}
+<div class="journey">
+  <div class="stepper" id="stepper">
+    <div class="meta"><span id="step-label">Open your account</span><span>Step <strong id="step-no">1</strong> of 5</span></div>
+    <div class="bar"><i id="step-bar" style="width:20%"></i></div>
+  </div>
+
+  {% if message %}<p class="banner error">{{ message }}</p>{% endif %}
+  <p class="banner error" id="journey-error" hidden></p>
+
+  <form class="card" id="journey" method="post" action="/apply" enctype="multipart/form-data" novalidate>
+    <section class="step" data-step="1" data-label="Open your account">
+      <div class="product">
+        <span class="logo-mark">{{ bank_name[:1] }}</span>
+        <div><strong>{{ product_name }}</strong><p>No monthly fee · Debit card · Instant transfers</p></div>
+      </div>
+      <h1>Open your account</h1>
+      <p class="sub">It takes about three minutes. Here is what you will need.</p>
+      <ul class="needs">
+        <li><b>1</b> Your passport or national ID card</li>
+        <li><b>2</b> A phone or laptop with a camera, for a quick selfie</li>
+        <li><b>3</b> Your email address and mobile number</li>
+      </ul>
+      <div class="nav"><button class="btn primary" type="button" data-next>Get started</button></div>
+    </section>
+
+    <section class="step" data-step="2" data-label="Tell us about yourself" hidden>
+      <h1>Tell us about yourself</h1>
+      <p class="sub">We check these against your identity document, so enter them exactly as they appear there.</p>
+      <div class="fields">
+        <label>Full name <input name="name" id="f-name" required autocomplete="name"></label>
+        <label>Date of birth <input name="dob" id="f-dob" type="date" required></label>
+        <label>Email <input name="email" id="f-email" type="email" required autocomplete="email"></label>
+        <label>Mobile number <input name="phone" id="f-phone" type="tel" required autocomplete="tel" placeholder="+000 50 000 0000"></label>
+        <label>Home address <input name="address" id="f-address" required autocomplete="street-address" placeholder="Apartment or villa, building, street, district"></label>
+        <label>City
+          <select name="city" id="f-city" required>
+            <option value="">Choose your city</option>
+            {% for city in cities %}<option>{{ city }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Occupation
+          <select name="occupation" id="f-occupation" required>
+            <option value="">Choose your occupation</option>
+            {% for occupation in occupations %}<option>{{ occupation }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="nav">
+        <button class="btn secondary" type="button" data-back>Back</button>
+        <button class="btn primary" type="button" data-next>Continue</button>
+      </div>
+    </section>
+
+    <section class="step" data-step="3" data-label="Verify your identity" hidden>
+      <h1>Verify your identity</h1>
+      <p class="sub">Upload a photo of your document. We read the details for you, and you confirm them.</p>
+      <div class="segmented" role="radiogroup" aria-label="Document type">
+        {% for code, label in doc_types %}
+        <label><input type="radio" name="doc_type" value="{{ code }}" {% if loop.first %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      <img class="doc-preview" id="doc-preview" alt="Your document" hidden>
+      <label class="dropzone" id="dropzone">
+        <strong id="drop-title">Upload a photo of your document</strong>
+        <span>PNG or JPEG · the photo page of a passport, or the front of an ID card</span>
+        <input type="file" name="document" id="f-document" accept="image/png,image/jpeg">
+      </label>
+      <div class="reading" id="reading" hidden><span class="spinner"></span> Reading your document with AI…</div>
+      <div class="extracted" id="extracted" hidden>
+        <header><strong>We read your document</strong><span class="pill normal" id="read-confidence"></span></header>
+        <dl>
+          <div class="item"><dt>Full name</dt><dd id="x-name">—</dd><span class="tick" id="t-name"></span></div>
+          <div class="item"><dt>Date of birth</dt><dd id="x-dob">—</dd><span class="tick" id="t-dob"></span></div>
+          <div class="item"><dt>Nationality</dt><dd id="x-nationality">—</dd></div>
+          <div class="item"><dt>Document number</dt><dd><input name="doc_number" id="f-doc-number" required autocomplete="off"></dd></div>
+          <div class="item"><dt>Expiry date</dt><dd id="x-expiry">—</dd><span class="tick" id="t-expiry"></span></div>
+        </dl>
+      </div>
+      <input type="hidden" name="nationality" id="f-nationality" value="">
+      <p class="note" id="read-note" hidden></p>
+      <div class="nav">
+        <button class="btn secondary" type="button" data-back>Back</button>
+        <button class="btn primary" type="button" data-next>Confirm details</button>
+      </div>
+    </section>
+
+    <section class="step" data-step="4" data-label="Take a selfie" hidden>
+      <h1>Take a selfie</h1>
+      <p class="sub">We compare it with the photo on your document. Face the camera in good light and fit your face in the oval.</p>
+      <div class="camera-stage" id="stage">
+        <p class="idle" id="cam-idle">Your camera preview appears here.</p>
+        <video id="camera" playsinline muted hidden></video>
+        <img id="selfie-preview" alt="Your selfie" hidden>
+        <div class="guide" id="guide" hidden><p class="hint">Centre your face in the oval</p></div>
+        <canvas id="snap" hidden></canvas>
+      </div>
+      <div class="camera-actions">
+        <button class="btn primary" type="button" id="cam-start">Start camera</button>
+        <button class="btn primary" type="button" id="cam-take" hidden>Capture</button>
+        <button class="btn secondary" type="button" id="cam-retake" hidden>Retake</button>
+      </div>
+      <p class="note" id="cam-note" style="text-align:center">No camera? <label class="link-button" style="display:inline">upload a photo instead<input type="file" name="selfie" id="f-selfie" accept="image/png,image/jpeg" hidden></label></p>
+      <div class="nav">
+        <button class="btn secondary" type="button" data-back>Back</button>
+        <button class="btn primary" type="button" data-next>Continue</button>
+      </div>
+    </section>
+
+    <section class="step" data-step="5" data-label="You're almost there" hidden>
+      <h1>You're almost there</h1>
+      <p class="sub">Check your application, then submit it for verification.</p>
+      <div class="summary">
+        <dl>
+          <div><dt>Name</dt><dd id="s-name"></dd></div>
+          <div><dt>Date of birth</dt><dd id="s-dob"></dd></div>
+          <div><dt>Document</dt><dd id="s-doc"></dd></div>
+          <div><dt>Product</dt><dd>{{ product_name }}</dd></div>
+        </dl>
+        <img id="s-selfie" alt="Your selfie">
+      </div>
+      <label class="check">
+        <input type="checkbox" name="consent" value="yes" id="f-consent">
+        I agree that {{ bank_name }} reads my document and compares my selfie with its photo to confirm who I am.
+      </label>
+      <div class="nav">
+        <button class="btn secondary" type="button" data-back>Back</button>
+        <button class="btn primary" type="submit" id="submit">Submit application</button>
+      </div>
+    </section>
+  </form>
+
+  <section class="card" id="progress" hidden>
+    <h1>Verifying your application</h1>
+    <p class="muted">This will only take a moment. Each step below is happening now.</p>
+    <ol class="progress-list" id="stages">
+      {% for key, label in stages %}
+      <li data-stage="{{ key }}"><b class="icon"></b><span>{{ label }}</span><em class="state">Pending</em></li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+
+{% if scenarios %}
+<button class="presenter-toggle" type="button" id="presenter-toggle">Presenter</button>
+<aside class="presenter" id="presenter" hidden>
+  <h2>Demo scenarios</h2>
+  <p class="muted small">Synthetic applicants, checked by the real OCR, face model and rules.</p>
+  {% for s in scenarios %}
+  <div class="scenario">
+    <strong>{{ s.title }}</strong>
+    <span>{{ s.name }} · {{ s.hint }}</span>
+    <div class="buttons">
+      <button class="btn secondary small" type="button" data-walk="{{ s.id }}">Walk through</button>
+      <button class="btn primary small" type="button" data-run="{{ s.id }}">Run now</button>
+    </div>
+  </div>
+  {% endfor %}
+</aside>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const AS_OF = "{{ as_of }}";
+  const SCENARIOS = {{ scenarios | tojson }};
+  const form = document.getElementById("journey");
+  const steps = [...form.querySelectorAll("[data-step]")];
+  const errorBox = document.getElementById("journey-error");
+  const $ = (id) => document.getElementById(id);
+  let current = 1;
+  let extracted = null;
+
+  function show(n) {
+    current = n;
+    steps.forEach((s) => (s.hidden = Number(s.dataset.step) !== n));
+    const step = steps[n - 1];
+    $("step-no").textContent = n;
+    $("step-label").textContent = step.dataset.label;
+    $("step-bar").style.width = `${n * 20}%`;
+    errorBox.hidden = true;
+    if (n === 3) compareDetails();
+    if (n === 5) summarise();
+    if (n !== 4) stopCamera();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function fail(message) {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  }
+
+  function valid(n) {
+    const step = steps[n - 1];
+    for (const input of step.querySelectorAll("input[required], select[required]")) {
+      if (!input.reportValidity()) return false;
+    }
+    if (n === 3 && !$("f-document").files.length) { fail("Upload a photo of your document."); return false; }
+    if (n === 4 && !$("f-selfie").files.length) { fail("Take a selfie, or upload a photo of your face."); return false; }
+    return true;
+  }
+
+  form.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => valid(current) && show(current + 1)));
+  form.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => show(current - 1)));
+
+  const norm = (v) => (v || "").toUpperCase().replace(/[^A-Z ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+  const display = (iso) => {
+    if (!iso) return "—";
+    const d = new Date(`${iso}T00:00:00`);
+    return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  };
+  const titled = (v) => (v || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+  function tick(id, ok, okText, badText) {
+    const el = $(id);
+    el.className = `tick pill ${ok ? "normal" : "watch"}`;
+    el.textContent = ok ? okText : badText;
+  }
+
+  function compareDetails() {
+    if (!extracted) return;
+    const f = extracted.fields;
+    if (f.full_name) tick("t-name", norm(f.full_name.value) === norm($("f-name").value), "Matches", "Differs from what you entered");
+    if (f.dob) tick("t-dob", f.dob.value === $("f-dob").value, "Matches", "Differs from what you entered");
+    if (f.expiry) tick("t-expiry", f.expiry.value >= AS_OF, "Valid", "Expired");
+  }
+
+  async function readDocument(file) {
+    $("doc-preview").src = URL.createObjectURL(file);
+    $("doc-preview").hidden = false;
+    $("drop-title").textContent = "Choose a different photo";
+    $("dropzone").classList.add("compact");
+    $("extracted").hidden = true;
+    $("read-note").hidden = true;
+    $("reading").hidden = false;
+    const body = new FormData();
+    body.append("document", file);
+    let data = null;
+    try {
+      const response = await fetch("/api/extract", { method: "POST", body });
+      data = await response.json();
+    } catch (error) {
+      data = { error: "We could not read the document." };
+    }
+    $("reading").hidden = true;
+    extracted = data && data.fields ? data : null;
+    const f = (data && data.fields) || {};
+    $("x-name").textContent = f.full_name ? titled(f.full_name.value) : "Not read";
+    $("x-dob").textContent = f.dob ? display(f.dob.value) : "Not read";
+    $("x-nationality").textContent = f.nationality ? titled(f.nationality.value) : "Not read";
+    $("x-expiry").textContent = f.expiry ? display(f.expiry.value) : "Not read";
+    $("f-doc-number").value = f.doc_number ? f.doc_number.value : "";
+    $("f-nationality").value = f.nationality ? titled(f.nationality.value) : "";
+    if (data && data.doc_type) {
+      const radio = form.querySelector(`input[name=doc_type][value=${data.doc_type}]`);
+      if (radio) radio.checked = true;
+    }
+    const confidence = Math.round(((data && data.confidence) || 0) * 100);
+    $("read-confidence").textContent = `${confidence}% confidence`;
+    $("read-confidence").className = `pill ${confidence >= 50 ? "normal" : "watch"}`;
+    $("extracted").hidden = false;
+    compareDetails();
+    const note = $("read-note");
+    if (!f.doc_number || confidence < 50) {
+      note.className = "note warn";
+      note.textContent = "We could not read everything clearly. Check the document number, or upload a sharper photo. Our team will verify anything uncertain.";
+      note.hidden = false;
+    } else {
+      note.className = "note";
+      note.textContent = `Read in ${data.seconds}s. If anything differs from what you entered, you can still continue and our team will check it.`;
+      note.hidden = false;
+    }
+  }
+
+  $("f-document").addEventListener("change", (e) => e.target.files[0] && readDocument(e.target.files[0]));
+
+  // Selfie
+  const video = $("camera"), preview = $("selfie-preview"), canvas = $("snap"), selfieInput = $("f-selfie");
+  let stream = null;
+
+  function setSelfie(file) {
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    selfieInput.files = transfer.files;
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    $("cam-idle").hidden = true;
+    $("cam-start").hidden = true;
+    $("cam-take").hidden = true;
+    $("cam-retake").hidden = false;
+  }
+
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("cam-idle").textContent = "This browser cannot use the camera here. Upload a photo instead.";
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 } }, audio: false });
+    } catch (error) {
+      $("cam-idle").textContent = "The camera is not available. Allow camera access, or upload a photo instead.";
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    video.hidden = false;
+    $("guide").hidden = false;
+    preview.hidden = true;
+    $("cam-idle").hidden = true;
+    $("cam-start").hidden = true;
+    $("cam-retake").hidden = true;
+    $("cam-take").hidden = false;
+  }
+
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.hidden = true;
+    $("guide").hidden = true;
+  }
+
+  $("cam-start").addEventListener("click", startCamera);
+  $("cam-retake").addEventListener("click", startCamera);
+  $("cam-take").addEventListener("click", () => {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      stopCamera();
+      setSelfie(new File([blob], "selfie.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
+  });
+  selfieInput.addEventListener("change", () => {
+    if (selfieInput.files[0]) { stopCamera(); setSelfie(selfieInput.files[0]); }
+  });
+
+  function summarise() {
+    $("s-name").textContent = $("f-name").value;
+    $("s-dob").textContent = display($("f-dob").value);
+    const type = form.querySelector("input[name=doc_type]:checked");
+    const number = $("f-doc-number").value;
+    $("s-doc").textContent = `${type && type.value === "passport" ? "Passport" : "National ID"} ending ${number.slice(-4)}`;
+    if (preview.src) $("s-selfie").src = preview.src;
+  }
+
+  // Verification with the real stages
+  const stageKeys = [...document.querySelectorAll("#stages li")].map((li) => li.dataset.stage);
+
+  function paint(stage, done) {
+    const at = done ? stageKeys.length : stageKeys.indexOf(stage);
+    document.querySelectorAll("#stages li").forEach((li, i) => {
+      li.className = i < at ? "done" : i === at ? "active" : "";
+      li.querySelector(".icon").textContent = i < at ? "✓" : "";
+      li.querySelector(".state").textContent = i < at ? "Complete" : i === at ? "Processing" : "Pending";
+    });
+  }
+
+  async function follow(job) {
+    form.hidden = true;
+    $("stepper").hidden = true;
+    $("progress").hidden = false;
+    paint("received", false);
+    window.scrollTo({ top: 0 });
+    while (true) {
+      let data;
+      try {
+        const response = await fetch(`/api/jobs/${job}`, { cache: "no-store" });
+        data = await response.json();
+      } catch (error) {
+        data = null;
+      }
+      if (data && data.error) {
+        $("progress").hidden = true; form.hidden = false; $("stepper").hidden = false;
+        fail(data.error);
+        return;
+      }
+      if (data) paint(data.stage, data.done);
+      if (data && data.done && data.redirect) { window.location.assign(data.redirect); return; }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!$("f-consent").checked) { fail("Please agree to the identity checks before you submit."); return; }
+    $("submit").disabled = true;
+    try {
+      const response = await fetch("/api/apply", { method: "POST", body: new FormData(form) });
+      const data = await response.json();
+      if (!response.ok) { fail(data.error || "Something went wrong."); $("submit").disabled = false; return; }
+      follow(data.job);
+    } catch (error) {
+      fail("We could not send your application. Check your connection and try again.");
+      $("submit").disabled = false;
+    }
+  });
+
+  // Presenter panel
+  const toggle = $("presenter-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", () => ($("presenter").hidden = !$("presenter").hidden));
+    const fileFrom = async (url, name, type) => new File([await (await fetch(url)).blob()], name, { type });
+    document.querySelectorAll("[data-walk]").forEach((b) => b.addEventListener("click", async () => {
+      const s = SCENARIOS.find((x) => x.id === b.dataset.walk);
+      $("presenter").hidden = true;
+      $("f-name").value = s.name;
+      $("f-dob").value = s.dob;
+      $("f-email").value = s.email;
+      $("f-phone").value = s.phone;
+      $("f-address").value = s.address || "";
+      $("f-city").value = s.city || "";
+      $("f-occupation").value = s.occupation || "";
+      const radio = form.querySelector(`input[name=doc_type][value=${s.doc_type}]`);
+      if (radio) radio.checked = true;
+      const doc = await fileFrom(`/scenarios/${s.id}/files/${s.document}`, s.document, "image/png");
+      const transfer = new DataTransfer();
+      transfer.items.add(doc);
+      $("f-document").files = transfer.files;
+      setSelfie(await fileFrom(`/scenarios/${s.id}/files/${s.selfie}`, s.selfie, "image/jpeg"));
+      show(2);
+      readDocument(doc);
+    }));
+    document.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", async () => {
+      $("presenter").hidden = true;
+      const response = await fetch(`/api/scenarios/${b.dataset.run}/run`, { method: "POST" });
+      const data = await response.json();
+      if (data.job) follow(data.job);
+    }));
+  }
+})();
+</script>
+{% endblock %}

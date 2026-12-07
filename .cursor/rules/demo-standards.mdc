@@ -1,0 +1,14 @@
+---
+description: Standards for the Onboarding Intelligence application
+alwaysApply: true
+---
+
+# Onboarding Intelligence standards
+
+This repository is a Cloudera sales demonstration of digital account opening: one FastAPI application with a customer portal and a bank portal. It is not a production banking platform.
+
+- **One process, four tables.** Everything runs in the single Python process started by `app/run.py`. The data lives in `customers`, `applications`, `verification_results` and `application_events`, in SQLite locally and Impala on Iceberg on Cloudera. Do not add tables, services, external APIs, AI models or a Node build. The one exception is the optional Ask Intelligence assistant: a single OpenAI-compatible endpoint (Cloudera AI Inference) that only chooses a predefined analytical function from `app/intelligence.py`. It receives aggregates only, never writes SQL or numbers, and the app works fully without it.
+- **Every figure from SQL.** Business figures come from `app/metrics.py`, computed from the database at request time. No hardcoded KPIs, static snapshots or copied numbers. A count shows its "of N" basis. SQL must run on both SQLite and Impala (no SQLite-only functions; text dates with `substr`).
+- **Synthetic only.** The bank brand is fictional (`BANK_NAME`). Every person, document, portrait and account number is synthetic. Never use a real customer's name or logo, real people's names or photographs, or figures a customer has officially reported.
+- **Uncertain goes to a person.** Rules reject only on facts read with confidence; anything uncertain goes to review. A face mismatch cannot be approved until a replacement selfie passes.
+- **Keep the commands working:** `make setup`, `make demo`, `make reset`, `make test`, and the one-click AMP (`.project-metadata.yaml`, whose jobs run `scripts/amp/setup.py`). Run `make test` and `scripts/check_ai.py` before calling a change done.

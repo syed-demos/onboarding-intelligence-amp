@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f3a">
+  <title>{% block title %}{{ bank_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css?v=9">
+</head>
+<body class="{{ portal }}">
+  {% if portal == 'bank' %}
+  <header class="b-top">
+    <div class="inner">
+      <a class="logo" href="/bank">
+        <span class="logo-mark">{{ bank_name[:1] }}</span>
+        <span class="logo-text"><strong>{{ bank_name }}</strong><span>Digital Onboarding Operations Centre</span></span>
+      </a>
+      <nav>
+        {% if signed_in %}
+        <a href="/bank" {% if page == 'overview' %}class="on"{% endif %}>Executive Overview</a>
+        <a href="/bank/applications" {% if page == 'applications' %}class="on"{% endif %}>Applications</a>
+        <a href="/bank/verification" {% if page == 'verification' %}class="on"{% endif %}>Verification Centre</a>
+        <a href="/bank/customers" {% if page == 'customers' %}class="on"{% endif %}>Customers</a>
+        {% endif %}
+        <a href="/bank/architecture" {% if page == 'architecture' %}class="on"{% endif %}>Architecture</a>
+        <a href="/">Customer portal</a>
+      </nav>
+      {% if signed_in %}
+      <div class="who">
+        <span class="live"><b class="pulse"></b> Live</span>
+        <span class="avatar" title="{{ reviewer }}">{{ reviewer.split(' ')|map('first')|join('') }}</span>
+        <span>{{ reviewer }}<br><span class="muted" style="color:rgba(255,255,255,.6)">Onboarding reviewer</span></span>
+        <form method="post" action="/bank/logout"><button type="submit">Sign out</button></form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main class="b-main">
+    {% block bank %}{% endblock %}
+  </main>
+  {% else %}
+  <header class="c-top">
+    <div class="inner">
+      <a class="logo" href="/">
+        <span class="logo-mark">{{ bank_name[:1] }}</span>
+        <span class="logo-text"><strong>{{ bank_name }}</strong></span>
+      </a>
+      <nav>
+        <a href="/apply">Open an account</a>
+        <a class="keep" href="/status">Track application</a>
+        <a class="quiet" href="/bank">Bank staff</a>
+      </nav>
+    </div>
+  </header>
+  <main class="c-main">
+    {% block body %}{% endblock %}
+  </main>
+  {% endif %}
+  <footer class="foot">
+    <p>Synthetic demonstration. {{ bank_name }} is a fictional brand, and every person, document and account number is synthetic.
+      Documents are read by OCR and faces are compared by models running in this environment; dates are judged as of {{ as_of }}.</p>
+    <span class="powered">Powered by <b>Cloudera AI</b></span>
+  </footer>
+  {% if portal == 'bank' and fingerprint %}
+  <script>
+  (() => {
+    const fingerprint = "{{ fingerprint }}";
+    setInterval(async () => {
+      try {
+        const response = await fetch("/bank/api/fingerprint", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.fingerprint !== fingerprint && !(window.holdRefresh && window.holdRefresh())) window.location.reload();
+      } catch (error) {}
+    }, 3000);
+  })();
+  </script>
+  {% endif %}
+  {% if portal == 'bank' and signed_in and assistant %}{% include "_assistant.html" %}{% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

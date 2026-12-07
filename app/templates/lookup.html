@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Track an application · {{ bank_name }}{% endblock %}
+{% block body %}
+<div class="journey">
+  <article class="card">
+    <p class="eyebrow">Track an application</p>
+    <h1>Find your application</h1>
+    <p class="muted">Enter the reference we gave you and your date of birth.</p>
+    {% if message %}<p class="banner error">{{ message }}</p>{% endif %}
+    <form class="fields" method="post" action="/status">
+      <label>Reference <input name="reference" required placeholder="OI-261201-K7P4" autocapitalize="characters"></label>
+      <label>Date of birth <input name="dob" type="date" required></label>
+      <button class="btn primary block" type="submit">Track application</button>
+    </form>
+  </article>
+</div>
+{% endblock %}

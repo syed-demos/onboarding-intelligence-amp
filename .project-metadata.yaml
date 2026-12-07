@@ -1,0 +1,161 @@
+name: Onboarding Intelligence
+description: >-
+  A digital account opening demo for a fictional bank. One Python application
+  serves a customer portal (document and selfie, read by OCR and face matching
+  in the project) and a bank portal (Executive Overview, Verification Centre,
+  Customers and the optional Ask Intelligence assistant). The data lives in four
+  Iceberg tables on a Cloudera Data Warehouse Impala virtual warehouse, which
+  this AMP creates and loads with synthetic data. Every person, document and
+  figure is synthetic.
+author: Cloudera
+date: "2026-12-07"
+specification_version: 1.0
+prototype_version: 1.0
+
+environment_variables:
+  BANK_DEMO_PASSWORD:
+    default: ""
+    description: >-
+      Password for the bank portal. Required; choose your own, since the
+      Application URL may be shared during a demo.
+    required: true
+  DATABASE_PROVIDER:
+    default: "impala"
+    description: >-
+      impala keeps the data in Iceberg tables on Cloudera Data Warehouse.
+      sqlite keeps it in a file in the project, for a demo without a warehouse.
+    required: true
+  IMPALA_CONNECTION_NAME:
+    default: ""
+    description: >-
+      Name of the Impala virtual warehouse's Data Connection, as listed under
+      Project Settings > Data Connections. Preferred; leave IMPALA_HOST empty.
+  IMPALA_HOST:
+    default: ""
+    description: >-
+      Only without a Data Connection: the host from the virtual warehouse's
+      JDBC URL (Copy JDBC URL in Cloudera Data Warehouse).
+  IMPALA_HTTP_PATH:
+    default: "cliservice"
+    description: Only without a Data Connection. The httpPath from the JDBC URL.
+  IMPALA_USER:
+    default: ""
+    description: Workload user. Leave empty to use your own (HADOOP_USER_NAME).
+  IMPALA_PASSWORD:
+    default: ""
+    description: >-
+      Workload password. Leave empty to use WORKLOAD_PASSWORD from your
+      Cloudera AI user settings, which is the recommended way.
+  IMPALA_DATABASE:
+    default: "onboarding_intelligence"
+    description: Database for the four Iceberg tables. Created if it does not exist.
+    required: true
+  BANK_NAME:
+    default: "Meridian Bank"
+    description: The fictional bank shown in both portals.
+  INTELLIGENCE_URL:
+    default: ""
+    description: >-
+      Optional. OpenAI-compatible base URL of a Cloudera AI Inference endpoint,
+      ending in /v1, for Ask Intelligence. Can also be set later in the app.
+  INTELLIGENCE_MODEL:
+    default: ""
+    description: Optional. Model id served by that endpoint.
+  INTELLIGENCE_API_KEY:
+    default: ""
+    description: Optional. A token that can call the endpoint.
+
+runtimes:
+  - editor: PBJ Workbench
+    kernel: Python 3.11
+    edition: Standard
+
+tasks:
+  - type: create_job
+    name: 1 Install dependencies
+    entity_label: install
+    script: scripts/amp/setup.py
+    arguments: install
+    kernel: python3
+    cpu: 2
+    memory: 4
+    timeout: 30
+    short_summary: Create the job that installs the Python packages and face models.
+
+  - type: run_job
+    entity_label: install
+    short_summary: Install the Python packages and download the two face models.
+
+  - type: create_job
+    name: 2 Generate demo data
+    entity_label: data
+    script: scripts/amp/setup.py
+    arguments: data
+    kernel: python3
+    cpu: 4
+    memory: 8
+    timeout: 60
+    short_summary: Create the job that generates the synthetic data.
+
+  - type: run_job
+    entity_label: data
+    short_summary: Generate 1,000 synthetic applications with documents and selfies, then check OCR and face matching.
+
+  - type: create_job
+    name: 3 Check Impala warehouse
+    entity_label: check_warehouse
+    script: scripts/amp/setup.py
+    arguments: check-warehouse
+    kernel: python3
+    cpu: 1
+    memory: 2
+    timeout: 15
+    short_summary: Create the job that checks the Impala virtual warehouse.
+
+  - type: run_job
+    entity_label: check_warehouse
+    short_summary: Connect to Impala and test Iceberg create, insert, update and delete.
+    long_summary: >-
+      Stops here with a plain message if the connection settings, the workload
+      password, the Ranger permissions or Iceberg format-version 2 are missing.
+      Skipped when DATABASE_PROVIDER is sqlite.
+
+  - type: create_job
+    name: 4 Load Iceberg tables
+    entity_label: load_warehouse
+    script: scripts/amp/setup.py
+    arguments: load-warehouse
+    kernel: python3
+    cpu: 2
+    memory: 4
+    timeout: 60
+    short_summary: Create the job that creates and loads the Iceberg tables.
+
+  - type: run_job
+    entity_label: load_warehouse
+    short_summary: Create the database and four Iceberg tables, load the data and verify it.
+    long_summary: >-
+      Loads customers, applications, verification_results and application_events,
+      checks every row count against the source, then runs every dashboard query
+      on Impala. Skipped when DATABASE_PROVIDER is sqlite.
+
+  - type: create_job
+    name: Reset demo data
+    entity_label: reset
+    script: scripts/amp/setup.py
+    arguments: reset
+    kernel: python3
+    cpu: 4
+    memory: 8
+    timeout: 90
+    short_summary: Create a job to run between demos. It clears live submissions and reloads the data.
+
+  - type: start_application
+    name: Onboarding Intelligence
+    subdomain: onboarding-intelligence
+    script: app/run.py
+    kernel: python3
+    cpu: 2
+    memory: 4
+    bypass_authentication: false
+    short_summary: Start the Onboarding Intelligence application.

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Technology architecture · {{ bank_name }}{% endblock %}
+{% block bank %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Technology architecture</p>
+    <h1>How Cloudera powers digital onboarding</h1>
+    <p class="muted">One Python application serves both portals, runs the AI on the platform, and keeps one source of truth for every page.</p>
+  </div>
+</section>
+
+<section class="arch">
+  <div class="arch-flow">
+    <article class="arch-step">
+      <p class="eyebrow">Experience</p>
+      <h3>Customer and bank portals</h3>
+      <ul>
+        <li>Account opening and status tracking</li>
+        <li>Executive Overview, applications, Verification Centre, customers</li>
+        <li>Server-rendered pages; no separate front-end build</li>
+      </ul>
+    </article>
+    <article class="arch-step">
+      <p class="eyebrow">Application</p>
+      <h3>Python and FastAPI</h3>
+      <ul>
+        <li>One process for both portals</li>
+        <li>Background verification with live progress</li>
+        <li>Reviewer accountability on every decision</li>
+      </ul>
+    </article>
+    <article class="arch-step">
+      <p class="eyebrow">AI and decisioning</p>
+      <h3>OCR, OpenCV and business rules</h3>
+      <ul>
+        <li>RapidOCR reads the document and its MRZ</li>
+        <li>OpenCV YuNet and SFace compare the selfie with the document photo (threshold {{ "%.2f"|format(face_min) }})</li>
+        <li>Seven rules decide; anything uncertain goes to a person</li>
+      </ul>
+    </article>
+    <article class="arch-step">
+      <p class="eyebrow">Enterprise data</p>
+      <h3>One governed data store</h3>
+      <ul>
+        <li>Four tables: customers, applications, verification results, application events</li>
+        <li>Every figure on every page is a live query</li>
+        <li>Documents and selfies stay in the project filesystem</li>
+      </ul>
+    </article>
+  </div>
+
+  <div class="arch-modes">
+    <article class="arch-mode {{ 'on' if provider != 'impala' }}">
+      <h3>Local mode {% if provider != 'impala' %}<span class="pill approved">Running now</span>{% endif %}</h3>
+      <p class="muted">For a laptop demonstration.</p>
+      <ul>
+        <li>SQLite database file</li>
+        <li>OCR and face models run on the laptop</li>
+        <li><code>make setup</code> then <code>make demo</code></li>
+      </ul>
+    </article>
+    <article class="arch-mode {{ 'on' if provider == 'impala' }}">
+      <h3>Cloudera mode {% if provider == 'impala' %}<span class="pill approved">Running now</span>{% endif %}</h3>
+      <p class="muted">The same application code, deployed on the platform.</p>
+      <ul>
+        <li>Cloudera AI Workbench Application runs the Python process</li>
+        <li>Impala on Iceberg tables in Cloudera Data Warehouse</li>
+        <li>OCR and face models run inside the workbench session; no external AI APIs</li>
+      </ul>
+    </article>
+  </div>
+</section>
+{% endblock %}

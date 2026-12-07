@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Verification Centre · {{ bank_name }}{% endblock %}
+{% block bank %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Verification Centre</p>
+    <h1>Applications that need a decision</h1>
+    <p class="muted">{{ "{:,}".format(figures.pending) }} of {{ "{:,}".format(figures.total) }} applications are pending · {{ figures.info_requested }} waiting on the applicant</p>
+  </div>
+  <p class="muted small"><b class="pulse"></b> Updates when an application arrives or changes</p>
+</section>
+
+<section class="ops">
+  <article class="panel">
+    <div class="panel-head">
+      <h2>{{ tabs[tab] }}</h2>
+      <a class="btn secondary small" href="/bank/applications">All applications</a>
+    </div>
+    <nav class="tabs" aria-label="Queues">
+      {% for key, label in tabs.items() %}
+      <a href="/bank/verification?tab={{ key }}" {% if tab == key %}class="on"{% endif %}>{{ label }}<span>{{ "{:,}".format(tab_counts[key]) }}</span></a>
+      {% endfor %}
+    </nav>
+    <table>
+      <thead><tr><th>Applicant</th><th>Exception</th><th>Channel</th><th>Face score</th><th>Received</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><a class="name" href="/bank/applications/{{ row.application_id }}">{{ row.declared_name }}</a>
+            <span class="sub">{{ row.reference }}{% if row.is_live %} · <span class="tag live">Live</span>{% endif %}</span></td>
+          <td>{% if exceptions.get(row.application_id) %}{{ exceptions[row.application_id] }}{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{{ channel_names.get(row.channel, row.channel) }}</td>
+          <td>{% if row.face_score is not none %}<span class="score-chip {{ 'low' if row.face_score < face_min }}">{{ "%.2f"|format(row.face_score) }}</span>{% else %}—{% endif %}</td>
+          <td class="num">{{ row.submitted_at|ago(now) }}<span class="sub">{{ row.submitted_at[:16] }}</span></td>
+          <td><span class="pill {{ row.status }}">{{ status_labels.get(row.status, row.status) }}</span>
+            {% if row.decision_source %}<span class="sub">{{ "Automatic" if row.decision_source == 'auto' else "Reviewer" }}</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="muted">{% if tab == 'live' %}Nothing submitted in the last 60 minutes. Open the customer portal and apply.{% else %}Nothing is waiting for a decision.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </article>
+
+  <div>
+    <article class="panel">
+      <h2>Why applications stopped</h2>
+      {% set top = reasons[0].n if reasons else 1 %}
+      <ul class="bars">
+        {% for row in reasons %}
+        <li><div class="row"><span>{{ row.label }}</span><strong class="num">{{ row.n }} of {{ figures.pending }}</strong></div>
+          <div class="track"><i style="width:{{ row.n * 100 / top }}%"></i></div></li>
+        {% else %}
+        <li class="muted">No pending exceptions.</li>
+        {% endfor %}
+      </ul>
+    </article>
+    <article class="panel">
+      <h2>How a case is resolved</h2>
+      <ol class="steps-list">
+        <li>Open the case and compare the document portrait with the selfie.</li>
+        <li>Follow the recommended action. A face mismatch cannot be approved until a replacement selfie passes.</li>
+        <li>Request information, approve or reject. The applicant sees your message within seconds.</li>
+      </ol>
+    </article>
+  </div>
+</section>
+{% endblock %}

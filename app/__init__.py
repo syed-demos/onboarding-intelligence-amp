@@ -1,0 +1,1 @@
+"""Onboarding Intelligence demo application."""

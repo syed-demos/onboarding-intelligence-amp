@@ -1,0 +1,30 @@
+{% import "_charts.html" as charts %}
+<article class="answer {{ answer.kind }}">
+  <h3>{{ answer.title }}</h3>
+  <p class="sentence">{{ answer.sentence }}</p>
+  {% if answer.kind == 'answer' %}
+  {% if answer.kpis %}
+  <div class="mini-kpis">
+    {% for k in answer.kpis %}<div><span>{{ k.label }}</span><strong>{{ k.value }}</strong>{% if k.sub %}<em>{{ k.sub }}</em>{% endif %}</div>{% endfor %}
+  </div>
+  {% endif %}
+  {% if answer.trend %}
+  <ul class="chart-key"><li><b class="swatch sw-volume"></b>Applications</li><li><b class="swatch sw-opened"></b>Accounts opened</li></ul>
+  {{ charts.trend(answer.trend) }}
+  {% endif %}
+  {% if answer.bars %}{{ charts.bars(answer.bars) }}{% endif %}
+  {% if answer.table %}
+  <div class="table-wrap"><table>
+    <thead><tr>{% for c in answer.table.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in answer.table.rows %}<tr>{% for cell in row %}<td {% if not loop.first %}class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if answer.note %}<p class="note warn">{{ answer.note }}</p>{% endif %}
+  <footer>
+    <span>{{ answer.source }}</span>
+    <span>{{ answer.dates }}</span>
+    {% for f in answer.filters %}<span>{{ f }}</span>{% endfor %}
+    {% if answer.link %}<a href="{{ answer.link.href }}">{{ answer.link.text }} →</a>{% endif %}
+  </footer>
+  {% endif %}
+</article>
