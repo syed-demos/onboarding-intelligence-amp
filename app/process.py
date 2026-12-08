@@ -353,7 +353,7 @@ def _event(app_id: str, from_status, to_status: str, actor: str, note: str = "")
     # Ids sort in the order events were written, because several can share one second.
     return row("application_events", {
         "event_id": f"EV-{time.time_ns():016X}{uuid.uuid4().hex[:4].upper()}", "application_id": app_id,
-        "from_status": from_status, "to_status": to_status, "actor": actor, "note": note, "at": now(),
+        "from_status": from_status, "to_status": to_status, "actor": actor, "note": note, "event_at": now(),
     })
 
 

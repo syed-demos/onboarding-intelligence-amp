@@ -462,7 +462,7 @@ def bank_case(request: Request, application_id: str, message: str = ""):
     checks = query("SELECT * FROM verification_results WHERE application_id = ?", (application_id,))
     order = list(CHECK_LABELS)
     checks.sort(key=lambda row: order.index(row["check_name"]) if row["check_name"] in order else 99)
-    events = query("SELECT * FROM application_events WHERE application_id = ? ORDER BY at, event_id",
+    events = query("SELECT * FROM application_events WHERE application_id = ? ORDER BY event_at, event_id",
                    (application_id,))
     customer = None
     if application["customer_id"]:
@@ -664,8 +664,8 @@ def _status_json(application: dict) -> dict:
     if application["customer_id"]:
         found = query("SELECT account_number FROM customers WHERE customer_id = ?", (application["customer_id"],))
         account = found[0]["account_number"] if found else ""
-    updated = query("SELECT MAX(at) AS at FROM application_events WHERE application_id = ?",
-                    (application["application_id"],))[0]["at"]
+    updated = query("SELECT MAX(event_at) AS event_at FROM application_events WHERE application_id = ?",
+                    (application["application_id"],))[0]["event_at"]
     return {
         "reference": application["reference"],
         "name": application["declared_name"],
@@ -709,8 +709,8 @@ def _scenarios() -> list:
 
 
 def _fingerprint() -> str:
-    row = query("SELECT COUNT(*) AS n, MAX(at) AS at FROM application_events")[0]
-    return f"{row['n']}-{row['at']}"
+    row = query("SELECT COUNT(*) AS n, MAX(event_at) AS event_at FROM application_events")[0]
+    return f"{row['n']}-{row['event_at']}"
 
 
 def _exceptions(application_ids: list) -> dict:

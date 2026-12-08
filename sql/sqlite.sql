@@ -71,5 +71,5 @@ CREATE TABLE application_events (
   to_status TEXT NOT NULL,
   actor TEXT NOT NULL,
   note TEXT,
-  at TEXT NOT NULL
+  event_at TEXT NOT NULL
 );

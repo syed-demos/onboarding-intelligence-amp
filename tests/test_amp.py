@@ -65,6 +65,21 @@ def test_a_failed_step_fails_the_job(monkeypatch):
     amp_setup.step("data")
 
 
+def test_no_column_or_alias_is_an_impala_reserved_word():
+    lines = (ROOT / "tests" / "impala_reserved_words.txt").read_text().splitlines()
+    reserved = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+    columns = [f"{t}.{c}" for t, cols in db.COLUMNS.items() for c in cols if c in reserved]
+    assert not columns, f"Impala rejects these column names: {columns}"
+    types_ = {"string", "double", "bigint", "int", "integer", "boolean", "decimal", "varchar", "timestamp",
+              "date", "real", "float", "char", "iceberg"}
+    aliases = []
+    for path in [*(ROOT / "app").glob("*.py"), *(ROOT / "scripts").glob("*.py")]:
+        for word in re.findall(r"\bAS\s+([A-Za-z_]\w*)", path.read_text()):
+            if word.lower() in reserved - types_:
+                aliases.append(f"{path.name}: {word}")
+    assert not aliases, f"Impala rejects these aliases: {aliases}"
+
+
 def test_catalog_entry_points_at_this_repository():
     catalog = yaml.safe_load((ROOT / "catalog.yaml").read_text())
     entry = catalog["entries"][0]

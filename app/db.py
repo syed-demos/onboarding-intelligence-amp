@@ -206,7 +206,7 @@ COLUMNS = {
         "result_id", "application_id", "check_name", "outcome", "expected", "found", "checked_at",
     ],
     "application_events": [
-        "event_id", "application_id", "from_status", "to_status", "actor", "note", "at",
+        "event_id", "application_id", "from_status", "to_status", "actor", "note", "event_at",
     ],
 }
 

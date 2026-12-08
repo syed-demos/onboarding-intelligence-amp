@@ -299,7 +299,7 @@ def customer(customer_id: str) -> dict | None:
         "SELECT check_name, outcome, found FROM verification_results WHERE application_id = ?",
         (profile["application_id"],)) if application else []
     profile["events"] = query(
-        "SELECT actor, to_status, note, at FROM application_events WHERE application_id = ? ORDER BY at, event_id",
+        "SELECT actor, to_status, note, event_at FROM application_events WHERE application_id = ? ORDER BY event_at, event_id",
         (profile["application_id"],)) if application else []
     return profile
 

@@ -76,6 +76,6 @@ CREATE TABLE IF NOT EXISTS {database}.application_events (
   to_status STRING,
   actor STRING,
   note STRING,
-  at STRING
+  event_at STRING
 ) STORED AS ICEBERG
 TBLPROPERTIES ('format-version'='2');

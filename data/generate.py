@@ -532,7 +532,7 @@ def add(rng, tables, taken, person, outcome, when, channel, processing_ms, matri
     for i, (frm, to, actor, text, at) in enumerate(events):
         tables["application_events"].append({
             "event_id": f"EV-{app_id[4:]}-{i}", "application_id": app_id, "from_status": frm,
-            "to_status": to, "actor": actor, "note": text, "at": at,
+            "to_status": to, "actor": actor, "note": text, "event_at": at,
         })
 
 

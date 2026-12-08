@@ -95,7 +95,7 @@ def test_four_scenarios_decision_and_live_status():
     status = customer.get(f"/api/status/{review}").json()
     assert status["status"] == "approved" and status["account_number"]
     assert "Welcome" in status["message"]
-    actors = [e["actor"] for e in query("SELECT actor FROM application_events WHERE application_id = ? ORDER BY at, event_id",
+    actors = [e["actor"] for e in query("SELECT actor FROM application_events WHERE application_id = ? ORDER BY event_at, event_id",
                                         (app_id,))]
     assert actors == ["system", "Priya Raman", "customer", "system", "Priya Raman"]
 

@@ -91,7 +91,7 @@
             {% if known %}{{ actors[event.actor][:1] }}{% else %}{{ event.actor.split(' ')|map('first')|join('') }}{% endif %}</span>
           <div>
             <strong>{{ actors.get(event.actor, event.actor) }}</strong>
-            <span class="when"> · {{ event.at[:16] }}</span>
+            <span class="when"> · {{ event.event_at[:16] }}</span>
             <span class="text">{{ status_labels.get(event.to_status, event.to_status) }}{% if event.note %}: {{ event.note }}{% endif %}</span>
           </div>
         </li>
