@@ -134,12 +134,17 @@ def test_every_seeded_value_survives_the_impala_literal():
 
 
 class FakeImpala:
-    """A stand-in for an impyla connection: records statements and counts inserted rows."""
+    """A stand-in for an impyla connection: records statements and counts inserted rows.
+
+    Like impyla, every cursor() is a new Impala session, and USE applies only to that session.
+    """
 
     def __init__(self, fail_select_one=False):
         self.statements, self.rows, self.closed, self.fail_select_one = [], {}, False, fail_select_one
+        self.sessions = 0
 
     def cursor(self):
+        self.sessions += 1
         return FakeCursor(self)
 
     def commit(self):
@@ -151,17 +156,27 @@ class FakeImpala:
 
 class FakeCursor:
     def __init__(self, conn):
-        self.conn, self.result, self.description = conn, [], None
+        self.conn, self.result, self.description, self.database = conn, [], None, None
 
     def execute(self, sql, params=None):
         self.conn.statements.append(sql)
         if sql == "SELECT 1" and self.conn.fail_select_one:
             raise ConnectionError("session closed")
+        use = re.match(r"USE (\w+)$", sql)
+        if use:
+            self.database = use.group(1)
+        for table in re.findall(r"\b(?:FROM|JOIN|INTO|TABLE(?: IF (?:NOT )?EXISTS)?)\s+([\w.]+)", sql):
+            if "." not in table and table in db.COLUMNS and not self.database:
+                raise RuntimeError(f"AnalysisException: Could not resolve table reference: '{table}'")
         insert = re.match(r"INSERT INTO (\S+) \(", sql)
         if insert:
             self.conn.rows[insert.group(1)] = self.conn.rows.get(insert.group(1), 0) + sql.count("), (") + 1
         count = re.match(r"SELECT COUNT\(\*\) FROM (\S+)", sql)
         self.result = [(self.conn.rows.get(count.group(1), 0),)] if count else []
+        self.description = [("n",)] if count else None
+
+    def close(self):
+        pass
 
     def executemany(self, sql, rows):
         for params in rows:
@@ -217,6 +232,15 @@ def test_data_connection_is_opened_once_per_thread_and_reopened_when_stale(data_
     third.used -= db.IDLE_CHECK_SECONDS + 1
     fourth = db.connect()
     assert fourth is not first and first.conn.closed and len(data_connection) == 2
+
+
+def test_app_queries_run_in_the_session_that_selected_the_database(data_connection):
+    """Each impyla cursor is a new session, so a USE on one cursor is lost on the next."""
+    for _ in range(3):
+        assert db.query("SELECT COUNT(*) FROM applications") == [{"n": 0}]
+    db.execute("INSERT INTO applications (application_id) VALUES (?)", ("A-1",))
+    pooled = db.connect()
+    assert pooled.conn.sessions == 1 and pooled.conn.statements[0] == "USE demo_db"
 
 
 def test_load_creates_the_tables_and_checks_every_count(data_connection, capsys):

@@ -37,8 +37,8 @@ def credentials() -> tuple:
     return user, password
 
 
-def open_impala(use: str | None = None):
-    """A new connection to the Impala virtual warehouse, optionally switched to a database.
+def open_impala():
+    """A new connection to the Impala virtual warehouse.
 
     With IMPALA_CONNECTION_NAME it goes through the project's Cloudera AI Data
     Connection, so the warehouse address comes from the platform. Otherwise it
@@ -65,45 +65,68 @@ def open_impala(use: str | None = None):
             user=user,
             password=password,
         )
-    if use:
-        conn.cursor().execute(f"USE {use}")
     return conn
 
 
-class _Pooled:
-    """This thread's warehouse connection. close() keeps it open for the next query."""
+class _Session:
+    """One Impala session with a database selected.
 
-    def __init__(self, conn):
+    impyla opens a new Impala session for every cursor(), and USE applies only to
+    its own session. So every statement runs on this one cursor: the database
+    stays selected and no session is left open per query.
+    """
+
+    def __init__(self, conn, use: str | None = None):
         self.conn, self.used, self.failed = conn, time.monotonic(), False
+        self.cur = conn.cursor()
+        if use:
+            self.cur.execute(f"USE {use}")
 
     def cursor(self):
-        return _Cursor(self, self.conn.cursor())
+        return _Cursor(self)
 
     def commit(self):
         self.conn.commit()
 
     def close(self):
+        for item in (self.cur, self.conn):
+            try:
+                item.close()
+            except Exception:
+                pass
+
+
+class _Pooled(_Session):
+    """This thread's session. close() keeps it open for the next query."""
+
+    def close(self):
         self.used = time.monotonic()
+
+    def shutdown(self):
+        _Session.close(self)
 
 
 class _Cursor:
-    def __init__(self, pooled, cursor):
-        self.pooled, self.cursor = pooled, cursor
+    def __init__(self, session):
+        self.session = session
 
     def __getattr__(self, name):
-        return getattr(self.cursor, name)
+        return getattr(self.session.cur, name)
 
     def execute(self, *args):
-        return self._run(self.cursor.execute, args)
+        return self._run(self.session.cur.execute, args)
 
     def executemany(self, *args):
-        return self._run(self.cursor.executemany, args)
+        return self._run(self.session.cur.executemany, args)
+
+    def close(self):
+        pass
 
     def _run(self, method, args):
         try:
             return method(*args)
         except Exception:
-            self.pooled.failed = True
+            self.session.failed = True
             raise
 
 
@@ -111,16 +134,14 @@ def _pooled():
     pooled = getattr(_local, "impala", None)
     if pooled and (pooled.failed or time.monotonic() - pooled.used > IDLE_CHECK_SECONDS):
         try:
-            pooled.conn.cursor().execute("SELECT 1")
+            pooled.cur.execute("SELECT 1")
+            pooled.cur.fetchall()
             pooled.failed = False
         except Exception:
-            try:
-                pooled.conn.close()
-            except Exception:
-                pass
+            pooled.shutdown()
             pooled = None
     if not pooled:
-        pooled = _local.impala = _Pooled(open_impala(database()))
+        pooled = _local.impala = _Pooled(open_impala(), use=database())
     return pooled
 
 
@@ -140,14 +161,14 @@ def connect_onboarding():
     The application itself uses connect() and expects the database to exist.
     The check and load scripts use this so the first deployment can create it.
     """
-    conn = open_impala()
+    session = _Session(open_impala())
     try:
-        conn.cursor().execute(f"USE {database()}")
+        session.cur.execute(f"USE {database()}")
     except Exception:
         # Creating needs a server-level grant in Ranger, so only ask for it when the database is missing.
-        conn.cursor().execute(f"CREATE DATABASE IF NOT EXISTS {database()}")
-        conn.cursor().execute(f"USE {database()}")
-    return conn
+        session.cur.execute(f"CREATE DATABASE IF NOT EXISTS {database()}")
+        session.cur.execute(f"USE {database()}")
+    return session
 
 
 def _sql(sql: str) -> str:
